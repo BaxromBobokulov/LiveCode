@@ -1,4 +1,3 @@
-import posthog from 'posthog-js'
 import type { Locale, Theme } from '../store/settingsStore'
 
 // Privacy-friendly usage analytics via PostHog.
@@ -22,18 +21,41 @@ type AnalyticsEvents = {
   game_link_clicked: Record<string, never>
 }
 
-let isEnabled = false
+type PostHog = typeof import('posthog-js').default
+
+// PostHog is a big library, so it is downloaded separately (the import() below), after the first section is
+// on screen (see StartAnalytics in App.tsx). Events tracked before it arrives wait in `queued`.
+let posthog: PostHog | null = null
+let isStarting = false
+let failedToLoad = false
+const queued: { name: string; props: object }[] = []
+
+function isConfigured() {
+  return Boolean(import.meta.env.VITE_POSTHOG_KEY && import.meta.env.VITE_POSTHOG_HOST)
+}
 
 /**
- * Start PostHog once at app startup. Page views are captured automatically: on the first load and on every
- * URL change ('history_change'), so usage can be broken down by section and problem from the path.
+ * Download and start PostHog once. Page views are captured automatically: one for the page open when it
+ * starts, then one on every URL change ('history_change'), so usage can be broken down by section and
+ * problem from the path.
  */
-export function initAnalytics() {
+export async function initAnalytics() {
   const key = import.meta.env.VITE_POSTHOG_KEY
   const host = import.meta.env.VITE_POSTHOG_HOST
-  if (isEnabled || !key || !host) return
+  if (isStarting || !key || !host) return
+  isStarting = true
 
-  posthog.init(key, {
+  let loaded: PostHog
+  try {
+    loaded = (await import('posthog-js')).default
+  } catch {
+    // Offline, or the file failed to download: analytics stay off for this visit.
+    failedToLoad = true
+    queued.length = 0
+    return
+  }
+
+  loaded.init(key, {
     api_host: host,
     capture_pageview: 'history_change',
     // Autocapture, heatmaps and session replay record element text, which would include the user's code.
@@ -45,10 +67,12 @@ export function initAnalytics() {
     mask_all_text: true,
     mask_all_element_attributes: true,
   })
-  isEnabled = true
+  posthog = loaded
+  for (const event of queued.splice(0)) posthog.capture(event.name, event.props)
 }
 
 export function track<Name extends keyof AnalyticsEvents>(name: Name, props: AnalyticsEvents[Name]) {
-  if (!isEnabled) return
-  posthog.capture(name, props)
+  if (!isConfigured() || failedToLoad) return
+  if (posthog) posthog.capture(name, props)
+  else queued.push({ name, props })
 }

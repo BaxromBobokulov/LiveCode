@@ -24,7 +24,7 @@ describe('initAnalytics', () => {
     vi.stubEnv('VITE_POSTHOG_HOST', 'https://posthog.test')
     const { initAnalytics } = await loadAnalytics()
 
-    initAnalytics()
+    await initAnalytics()
 
     expect(posthog.init).toHaveBeenCalledWith('phc_test', expect.objectContaining({ capture_pageview: 'history_change' }))
   })
@@ -34,7 +34,7 @@ describe('initAnalytics', () => {
     vi.stubEnv('VITE_POSTHOG_HOST', 'https://posthog.test')
     const { initAnalytics } = await loadAnalytics()
 
-    initAnalytics()
+    await initAnalytics()
 
     expect(posthog.init.mock.calls[0][1]).toMatchObject({
       autocapture: false,
@@ -49,7 +49,7 @@ describe('initAnalytics', () => {
     vi.stubEnv('VITE_POSTHOG_HOST', '')
     const { initAnalytics, track } = await loadAnalytics()
 
-    initAnalytics()
+    await initAnalytics()
     track('game_link_clicked', {})
 
     expect(posthog.init).not.toHaveBeenCalled()
@@ -61,9 +61,29 @@ describe('initAnalytics', () => {
     vi.stubEnv('VITE_POSTHOG_HOST', 'https://posthog.test')
     const { initAnalytics } = await loadAnalytics()
 
-    initAnalytics()
-    initAnalytics()
+    // Called twice before the first download finishes, as well as once after.
+    await Promise.all([initAnalytics(), initAnalytics()])
+    await initAnalytics()
 
     expect(posthog.init).toHaveBeenCalledTimes(1)
+  })
+
+  it('sends events tracked before PostHog finished loading, in order, once it has', async () => {
+    vi.stubEnv('VITE_POSTHOG_KEY', 'phc_test')
+    vi.stubEnv('VITE_POSTHOG_HOST', 'https://posthog.test')
+    const { initAnalytics, track } = await loadAnalytics()
+
+    track('theme_changed', { theme: 'dark' })
+    track('language_changed', { language: 'uz' })
+    expect(posthog.capture).not.toHaveBeenCalled()
+
+    await initAnalytics()
+    track('game_link_clicked', {})
+
+    expect(posthog.capture.mock.calls).toEqual([
+      ['theme_changed', { theme: 'dark' }],
+      ['language_changed', { language: 'uz' }],
+      ['game_link_clicked', {}],
+    ])
   })
 })
