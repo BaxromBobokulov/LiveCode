@@ -1,18 +1,48 @@
 import { MotionConfig } from 'framer-motion'
+import { lazy, Suspense, useEffect } from 'react'
 import GameLink from './components/GameLink'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import LogoMark from './components/LogoMark'
 import Tabs from './components/Tabs'
 import ThemeToggle from './components/ThemeToggle'
-import ExamplesScreen from './features/examples/ExamplesScreen'
-import LearnScreen from './features/learn/LearnScreen'
-import PlaygroundScreen from './features/playground/PlaygroundScreen'
-import ProblemsScreen from './features/problems/ProblemsScreen'
 import { useTranslation } from './i18n/useTranslation'
+import { initAnalytics } from './lib/analytics'
 import { playgroundPath, sectionPath, type TabId } from './lib/routes'
 import { useDocumentTitle } from './lib/useDocumentTitle'
 import { useRouteSync } from './lib/useRouteSync'
 import { usePlaygroundStore } from './store/playgroundStore'
+
+// Each section is its own JS file, downloaded the first time it is shown, so opening one page
+// doesn't download the code of the others. The code editor (CodeMirror) is only in the
+// Playground's and Examples' files (see vite.config.ts).
+const PlaygroundScreen = lazy(() => import('./features/playground/PlaygroundScreen'))
+const ExamplesScreen = lazy(() => import('./features/examples/ExamplesScreen'))
+const ProblemsScreen = lazy(() => import('./features/problems/ProblemsScreen'))
+const LearnScreen = lazy(() => import('./features/learn/LearnScreen'))
+
+// Shown in place of a section while its file downloads (usually a moment, longer on a slow network).
+function SectionLoading() {
+  const { t } = useTranslation()
+  return (
+    <div
+      role="status"
+      className="flex min-h-[60vh] flex-col items-center justify-center gap-3 rounded-panel border border-border bg-panel text-textMuted"
+    >
+      <LogoMark className="size-10 text-accentText" />
+      <p className="text-sm">{t('app.loading')}</p>
+    </div>
+  )
+}
+
+// Starts analytics. It sits inside the Suspense boundary next to the section, and React only mounts a
+// boundary's children together once the section's file has arrived. So PostHog downloads after the first
+// section is on screen, not alongside it, which matters on slow mobile networks.
+function StartAnalytics() {
+  useEffect(() => {
+    void initAnalytics()
+  }, [])
+  return null
+}
 
 function App() {
   // The URL decides the section and the open item; the store follows it (see useRouteSync).
@@ -55,10 +85,13 @@ function App() {
         {/* One screen per section. The Playground stays at this one place for /, /examples/… and /problems/…,
             so moving between those never remounts it (the editor, line follow and panels keep their state). */}
         <main className="py-6">
-          {activeTab === 'playground' && <PlaygroundScreen />}
-          {activeTab === 'examples' && <ExamplesScreen />}
-          {activeTab === 'problems' && <ProblemsScreen />}
-          {activeTab === 'learn' && <LearnScreen />}
+          <Suspense fallback={<SectionLoading />}>
+            {activeTab === 'playground' && <PlaygroundScreen />}
+            {activeTab === 'examples' && <ExamplesScreen />}
+            {activeTab === 'problems' && <ProblemsScreen />}
+            {activeTab === 'learn' && <LearnScreen />}
+            <StartAnalytics />
+          </Suspense>
         </main>
       </div>
     </MotionConfig>

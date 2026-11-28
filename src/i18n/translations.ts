@@ -8,6 +8,7 @@ import type { Locale } from '../store/settingsStore'
 const en = {
   // The browser tab title. index.html holds the Uzbek one for crawlers and link previews.
   'app.title': 'LiveCode — A Visual Code Learning Platform',
+  'app.loading': 'Loading…',
   'nav.playground': 'Playground',
   'nav.examples': 'Examples',
   'nav.problems': 'Problems',
@@ -557,6 +558,7 @@ export type TranslationKey = keyof typeof en
 
 const uz: Record<TranslationKey, string> = {
   'app.title': "LiveCode — Kodni vizual o'rganish platformasi",
+  'app.loading': 'Yuklanmoqda…',
   'nav.playground': 'Maydon',
   'nav.examples': 'Misollar',
   'nav.problems': 'Masalalar',
@@ -1110,6 +1112,7 @@ const uz: Record<TranslationKey, string> = {
 
 const ru: Record<TranslationKey, string> = {
   'app.title': 'LiveCode — Платформа для визуального изучения кода',
+  'app.loading': 'Загрузка…',
   'nav.playground': 'Песочница',
   'nav.examples': 'Примеры',
   'nav.problems': 'Задачи',

@@ -36,9 +36,16 @@ Use the following stack:
 - CodeMirror 6 (`@uiw/react-codemirror` + `@codemirror/lang-cpp`) for the code editor
 - Framer Motion for variable / array / step animations
 - Zustand for playground state
+- react-router v7, declarative mode only (`BrowserRouter`, `Link`, `useNavigate`, `useLocation`), for the section and item URLs (see "Routing" under src/store/)
 - Vitest for unit tests (engine: lexer, parser, interpreter)
 
 Do not introduce new major libraries (a parser, a different editor, a different animation or state library) unless there is a strong reason.
+
+---
+
+## Build approach
+
+Tracer Bullet (from `docs/scope/scope.md`): every feature works end to end before the next one thickens it.
 
 ---
 
@@ -160,13 +167,19 @@ Keep the boundary clean: `components/` and `features/` only ever consume a `Step
 
 ### src/store/
 
-One Zustand store, `playgroundStore`, holding: `activeTab`, `exampleId`, `stepIndex`, `isPlaying`, `code`, `userProgram`, `runError`, `failedCode` (the code the last failed Run was given, so an edit after it can be spotted), `input` (the scanf Input field), `inputMissing` (the last Run ran out of Input values: the field shows the error state and Run scrolls to and focuses it, until the user types or a Run succeeds), `inputCollapsed` (after a successful Run that used Input values, the field folds into a one-line "Input: 3 2.5 · Edit" summary that opens again on click; any failed Run, Reset or a page load opens it). Reset also empties `input`. Step navigation (`next`, `prev`, `reset`, `run`, `toggleAutoplay`) are actions on this store, not component state — Playground, Examples and Learn all need to read the same step.
+One Zustand store, `playgroundStore`, holding: `exampleId`, `stepIndex`, `isPlaying`, `code`, `userProgram`, `runError`, `failedCode` (the code the last failed Run was given, so an edit after it can be spotted), `input` (the scanf Input field), `inputMissing` (the last Run ran out of Input values: the field shows the error state and Run scrolls to and focuses it, until the user types or a Run succeeds), `inputCollapsed` (after a successful Run that used Input values, the field folds into a one-line "Input: 3 2.5 · Edit" summary that opens again on click; any failed Run, Reset or a page load opens it). Reset also empties `input`. Step navigation (`next`, `prev`, `reset`, `run`, `toggleAutoplay`) are actions on this store, not component state — Playground, Examples and Learn all need to read the same step.
 
 **Reset's scope:** back to the first step, Auto Play stopped, the error (error box and red line) cleared, Input emptied and opened. It never touches the code in the editor — the student's edits stay exactly as typed, so pressing Run again on the same broken code shows the same error again.
 
 **Stale trace:** what the Execution panel and the line highlight show is "stale" when the editor's code is no longer the code it came from (`staleness()` in `playgroundStore`, derived, not stored). The trace is stale when the code differs from the shown program's code: after any edit (mid-step or not), and also after a failed Run, which keeps the previous trace in the store but hides it (the step count, the explanation, Variables, the array and the Console) while the error box is up, so it isn't taken for the broken code's output; Reset clears the error and brings it back. The error is stale when the code was edited after the Run that failed. Stale things are marked, never faded: the step highlight or red line goes to a faint gray bar, and the trace part of the panel or the error box gets a dashed `textMuted` outline (a graphic, checked at 3:1 or more on the panel in both themes), under a "The code was changed. Press Run again…" note with the same dashed border. Text keeps its own colors, so its contrast is unchanged — don't dim stale content with opacity, which drops text below 4.5:1, and while the trace is stale Previous / Next / Auto Play are disabled and an edit stops Auto Play. Only a Run makes a new trace; the highlight is never moved to follow edited lines. Undoing back to the exact traced code makes it current again, since it matches.
 
-**Problems in the store:** `problemId` is the problem open in the Playground (null while an example is loaded), `checkResult` what the last Check found, and `checkedCode` the code that Check ran. `loadProblem(id)` works like `loadExample`: it switches to the Playground with the problem's starter code, and sets `userProgram` to a one-step placeholder trace (line 0, so no line is highlighted, explaining "press Run or Check"). `loadRandomProblem()` opens one through `loadProblem` (see "Organizing the list" under Problems) and sets `allProblemsSolved` when nothing was left to solve; any other load clears it. Loading an example closes the problem. While a problem is open, Run always traces the editor's code through `runUserCode` (never an example's hand-authored trace). `check()` doesn't touch the trace.
+**Problems in the store:** `problemId` is the problem open in the Playground (null while an example is loaded), `checkResult` what the last Check found, and `checkedCode` the code that Check ran. `loadProblem(id)` works like `loadExample`: it opens the problem with its starter code (the URL, not the store, decides which screen shows; see "Routing" below), and sets `userProgram` to a one-step placeholder trace (line 0, so no line is highlighted, explaining "press Run or Check"). `loadRandomProblem()` opens one through `loadProblem` (see "Organizing the list" under Problems) and sets `allProblemsSolved` when nothing was left to solve; any other load clears it. Loading an example closes the problem. While a problem is open, Run always traces the editor's code through `runUserCode` (never an example's hand-authored trace). `check()` doesn't touch the trace.
+
+**Routing** (spec `docs/specs/0002-url-routing-sections-items.md`): the URL is the one source of truth for the section and the open item; the store has no tab state. Routes: `/` (Playground), `/examples`, `/examples/<slug>`, `/problems`, `/problems/<slug>`, `/learn`; English paths in every UI language, and `<slug>` is the id in kebab case (`toSlug()` in `src/lib/routes.ts`, so `largerOfTwo` is `larger-of-two`). An item URL shows the Playground with that item open, and the Playground tab is the selected one. `useRouteSync` (`src/lib/`) makes the store follow the URL: it calls `loadProblem` / `loadExample` only when the URL names a different item than the one open, so moving between URLs never resets the code; it replaces (never pushes) untidy or unknown paths and, on the first load only, a bare `/` with the saved item's URL; leaving the Playground pauses Auto Play. Navigation goes through the router: tabs, problem rows and example cards are `<Link>`s (real links that can be copied or opened in a new tab), other buttons call `navigate()`; never set the screen from the store. `App` renders the screens by `route.tab`, keeping `PlaygroundScreen` at one place in the tree so it never remounts between routes. `useDocumentTitle` sets the tab title and the canonical link per route; PostHog sends a `$pageview` on every URL change once it has loaded (`capture_pageview: 'history_change'`; changes made while PostHog is still downloading aren't counted, an accepted trade-off in spec 0002). `vercel.json` rewrites every path to `index.html`, so deep links load; adding or removing an example or problem means adding or removing its URL in `public/sitemap.xml` (a test in `src/lib/routes.test.ts` checks it).
+
+**SEO and link previews** (spec `docs/specs/0001-seo-social-preview-metadata.md`): bots don't run JavaScript, so `index.html`'s head stays static Uzbek (`lang="uz"`, title, `og:*`, `og:image` = `public/og-image.png`, rendered from `scripts/og-image/og-image.html`, see its README). The header wordmark is the page's one `<h1>`.
+
+**Loading and bundle size** (many users are on slow mobile networks): `App.tsx` loads each section with `React.lazy` inside one `Suspense` boundary (fallback: `SectionLoading`), so a page downloads only its own section's code. `vite.config.ts` puts CodeMirror (`@codemirror/*`, `@lezer/*`, `@uiw/*` and their helpers) in its own `codemirror` chunk, and React in a `react` chunk so the CodeMirror group can't pull React in with it. Import CodeMirror only from `src/features/playground/` or `src/features/examples/`, never from code every page loads (`App.tsx`, `components/`, `store/`, `lib/`), or every page downloads the editor. PostHog is loaded with `import()` in `src/lib/analytics.ts`, started by `StartAnalytics` in `App.tsx` once the first section is on screen; `track()` queues events until then. Keep `posthog-js` out of static imports. `index.html` links the 48px `src/assets/pictures/favicon-48.png`; the 1254px `favicon.png` is only the source for the README and `scripts/og-image`, never link it from `index.html`.
 
 Local component state is fine for anything that doesn't need to be shared (hover states, input focus, etc).
 
@@ -258,7 +271,7 @@ LiveCode runs arbitrary user-typed C code through its own in-browser interpreter
 
 ## Problems (Masalalar)
 
-The Problems tab (`src/features/problems/ProblemsScreen.tsx`) lists each topic with its problems as cards (title, difficulty badge, kind badge, the statement's first paragraph). Clicking one calls `loadProblem` and opens it in the Playground, the same way Examples work, so there is one workspace and one editor (see "Organizing the list" below for folding, progress, search and the random problem). With a problem open, `PlaygroundScreen` shows `ProblemPanel` above the two panels: an "All problems" button back to the list, the title, kind, difficulty and topic, the statement, and the **Check** (*Tekshirish*) button. Check is separate from Run: Run and the step controls trace the student's code as usual, so they can debug a failed Check.
+The Problems tab (`src/features/problems/ProblemsScreen.tsx`) lists each topic with its problems as cards (title, difficulty badge, kind badge, the statement's first paragraph). Each card is a link to `/problems/<slug>`, which opens it in the Playground (see "Routing"), the same way Examples work, so there is one workspace and one editor (see "Organizing the list" below for folding, progress, search and the random problem). With a problem open, `PlaygroundScreen` shows `ProblemPanel` above the two panels: an "All problems" button back to the list, the title, kind, difficulty and topic, the statement, and the **Check** (*Tekshirish*) button. Check is separate from Run: Run and the step controls trace the student's code as usual, so they can debug a failed Check.
 
 **Check** (`checkSolution` in `src/features/problems/checkSolution.ts`) runs the editor's code with `runUserCode(code, input)` once per test case — the same call and the same input format Run uses for the Input field, so there is no separate input path — and compares the last step's Console output with `expectedOutput`. Spaces at the end of a line and trailing blank lines are ignored (a beginner can't see them in the Console). The result box itself is a plain bordered panel; **only its summary line is tinted** — green (`success` border, `successTint`, a check mark) on a pass, red (`error`, `errorTint`, a cross) on a fail — so several failing cases don't read as a wall of red. A failed case is one compact line: "Your output: `4`  Expected output: `15`" with each output as inline code (a multi-line output keeps its line breaks), then the first line that differs in muted text. No output at all is said in plain muted words ("Nothing was printed"), never in a bordered box that could look like a field to fill in. A program that stops with an error shows the error and its line instead. A failed Check ends with a muted hint to press Run and step through.
 
@@ -424,6 +437,8 @@ npm test
 
 Fix errors before calling a feature done. `npm test` (Vitest) covers the interpreter: a simple assignment program, a for-loop with an array, an if/else branch, a function call, and at least one deliberately unsupported construct.
 
+On Windows, run the tests from `D:\codevision` with a capital drive letter: started from `d:\codevision`, every test file fails with "Cannot read properties of undefined (reading 'config')" (Vitest loads two copies of itself).
+
 ---
 
 ## Communication Style
@@ -437,6 +452,12 @@ Be concise. Explain what changed and how to test it.
 - No backend and no database in this version. Example programs are static TypeScript data in `src/data/examples/`; user-typed code runs entirely client-side through the interpreter in `src/engine/`.
 - C execution is a real in-browser interpreter for the documented subset (see "The Interpreter" above) — not a real C compiler, and not server-side execution. Do not add a WASM compiler, a backend sandbox, or a third-party code-execution API without asking first.
 - Do not add any new npm package (editor, animation, state, parsing, or otherwise) without asking first and explaining why.
+
+---
+
+## Agent skills
+
+Declined: react-router
 
 ---
 

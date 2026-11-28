@@ -1,7 +1,7 @@
 # 0002. URL routing for sections, problems and examples
 
 **Date**: 2026-11-28
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 
@@ -34,7 +34,7 @@ Forces: `AGENTS.md` asks for the simplest readable code and approval before any 
 - **AC-8**: Moving between URLs that name the item already open (a section tab and back, Back/Forward to the same problem, clicking the open problem's row) never resets the editor's code, the trace, the step, or the Check result.
 - **AC-9**: An unknown slug replaces the URL with its section list (`/problems/xyz` → `/problems`, `/examples/xyz` → `/examples`). Any other unknown path replaces to `/`.
 - **AC-10**: Fresh loads of every route return the app from Vercel (no 404). `/og-image.png`, `/robots.txt`, `/sitemap.xml` and the Yandex verification file are still served as files.
-- **AC-11**: PostHog sends a `$pageview` on the first load and on every URL change (push, replace, Back, Forward), with the path in `$current_url`. No new event type, and nothing about the student's code is sent.
+- **AC-11**: PostHog sends a `$pageview` on the first load and on every URL change (push, replace, Back, Forward), with the path in `$current_url`. No new event type, and nothing about the student's code is sent. Accepted exception: URL changes made while PostHog itself is still downloading (it loads after the first section is on screen, about 2.7 s on Slow 3G) are not counted; see Consequences.
 - **AC-12**: Problem rows, example cards and the top tabs are real links: right click "Copy link" gives the item's full URL, and Ctrl+click or a middle click opens it in a new tab. A normal click navigates in place. They look exactly the same as before.
 - **AC-13**: The browser tab title follows the route and the UI language: `/` keeps `app.title`. A section reads `<Section> · LiveCode`, and an item reads `<Item title> · <Section> · LiveCode`, both in the current language.
 - **AC-14**: `public/sitemap.xml` lists `/`, `/examples`, `/problems`, `/learn` and every example and problem URL. The page's canonical link is set at runtime to the current route's URL.
@@ -156,7 +156,7 @@ Trailing slashes and capitals are accepted, then normalized with a replace: `/pr
 - **Same URL clicks.** react-router v7's `<Link>` replaces instead of pushing when the target equals the current URL, so clicking the open row or the active tab never adds a duplicate history entry.
 - **Card preview focus.** If the read only CodeMirror preview inside an example card link is focusable (a second tab stop), wrap it in an `inert` element so the card is one tab stop and a click anywhere navigates.
 - **Callers.** `setTab` is used only in `App.tsx` and `ProblemPanel.tsx`; `activeTab` only in `App.tsx` and two store tests. All of them are converted.
-- **PostHog.** `initAnalytics()` already runs before `createRoot` in `main.tsx`, so PostHog patches `history` before the router's first call. posthog-js 1.438 supports `history_change`.
+- **PostHog.** posthog-js 1.438 supports `history_change`. Updated 2026-11-28: PostHog no longer starts in `main.tsx`. `src/lib/analytics.ts` downloads it with a dynamic `import()`, started by `StartAnalytics` in `src/App.tsx` once the first section is on screen, so it no longer slows the first page load. It sends one `$pageview` for the page open when it starts, then one per URL change. Custom events tracked before it starts are queued in `analytics.ts` and sent once it has.
 
 **Key invariants**:
 - The URL alone decides the section and the open item; the store never navigates.
@@ -218,6 +218,7 @@ Tracer Bullet (from the scope header): first one thin route working end to end (
 - The runtime canonical helps Google, which runs JS; Yandex may still see only the static `https://livecode.uz/` canonical in the HTML.
 - Forward to a random problem, or a reload of it, loses the "all problems solved" note (the flag isn't in the URL). Random can also pick the problem that's already open and reset its code, as it does today.
 - PostHog will count more `$pageview`s than before (one per move), so old and new charts aren't comparable across the release date.
+- Page views are missed while PostHog itself is downloading (accepted, not a bug). PostHog loads after the first section is on screen, which took about 2.7 s on Slow 3G in testing (a moment on a normal connection). Its automatic `history_change` capture only starts when it starts, and can't see URL changes made before that. So if a student moves between screens in that window, only the page open when PostHog starts is counted, not the ones they passed through. Custom events (like `theme_changed`) are queued by hand in `analytics.ts`, so they survive the window. We accept this for the load time win: on Slow 3G the editor on `/` now shows at about 9.9 s instead of 12.35 s.
 - Renaming a problem or example id breaks its old links (it already drops saved progress).
 
 **Neutral**:
@@ -232,4 +233,3 @@ Tracer Bullet (from the scope header): first one thin route working end to end (
 - [ ] Decide on prerendering (static HTML per route) for per item Telegram previews and Yandex.
 - [ ] After deploying, resubmit the sitemap in Google Search Console and Yandex Webmaster.
 - [ ] `/sync` should update `AGENTS.md` (store fields, routing, the new dependency, links instead of tab buttons).
-- [ ] No scope row covers this work yet. You can enroll it with `/scope` if you want it tracked there.
