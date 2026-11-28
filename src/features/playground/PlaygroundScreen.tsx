@@ -2,15 +2,19 @@ import type { ReactCodeMirrorRef } from '@uiw/react-codemirror'
 import { animate, useReducedMotion } from 'framer-motion'
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { useLocation } from 'react-router'
 import { SPLIT_KEY_STEP, SPLIT_MAX, SPLIT_MIN } from '../../constants/layout'
 import { AUTOPLAY_DELAY_MS, RUN_SCROLL_DELAY_MS, RUN_SCROLL_DURATION_S } from '../../constants/playback'
 import { getProblem } from '../../data/problems'
 import { useTranslation } from '../../i18n/useTranslation'
+import { redirectsToSavedItem } from '../../lib/useRouteSync'
 import { usePlaygroundStore } from '../../store/playgroundStore'
 import { useSettingsStore } from '../../store/settingsStore'
+import { useTourStore } from '../../store/tourStore'
 import ProblemPanel from '../problems/ProblemPanel'
 import EditorPanel from './EditorPanel'
 import ExecutionPanel from './ExecutionPanel'
+import TourOverlay from './TourOverlay'
 import { useFollowCurrentLine } from './useFollowCurrentLine'
 
 /**
@@ -97,6 +101,18 @@ function PlaygroundScreen() {
 
   // Leaving the Playground stops a scroll that hasn't finished.
   useEffect(() => () => cancelScroll.current?.(), [])
+
+  // A first visit to / starts the onboarding tour once the Playground is on screen (see tourStore).
+  // While / is still about to be replaced with a saved item's URL, it waits: that redirect changes the open
+  // item, which ends a tour (App), so the tour starts on the redirected URL instead, whatever loads first.
+  // Safe to run twice under StrictMode: start() does nothing while the tour is open.
+  const location = useLocation()
+  useEffect(() => {
+    const tour = useTourStore.getState()
+    if (!tour.autoStartPending) return
+    if (redirectsToSavedItem(location, usePlaygroundStore.getState().restoredFromSave)) return
+    tour.start('auto')
+  }, [location])
 
   function handleRun() {
     // Rendered right away, so a collapsed Input field that a failed Run opens up is there to focus below.
@@ -240,12 +256,18 @@ function PlaygroundScreen() {
   )
 
   // An open problem shows its statement and the Check button above the two panels.
-  if (!problem) return panels
   return (
-    <div className="flex flex-col gap-5">
-      <ProblemPanel problem={problem} onRunWithInput={handleRunWithInput} />
-      {panels}
-    </div>
+    <>
+      {problem ? (
+        <div className="flex flex-col gap-5">
+          <ProblemPanel problem={problem} onRunWithInput={handleRunWithInput} />
+          {panels}
+        </div>
+      ) : (
+        panels
+      )}
+      <TourOverlay />
+    </>
   )
 }
 

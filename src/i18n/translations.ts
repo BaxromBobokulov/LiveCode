@@ -544,6 +544,25 @@ const en = {
   'badge.activeDays.title': '7 days of practice',
   'badge.activeDays.description': 'Solve a problem correctly on 7 different days.',
 
+  // The first visit tour of the Playground (TourOverlay), and the Learn button that shows it again.
+  'tour.editor.title': 'Write C code here',
+  'tour.editor.body':
+    'LiveCode shows how your C program runs, one line at a time. Type your own code here, or start from a ready-made example.',
+  'tour.run.title': 'Press Run',
+  'tour.run.body': 'Your program runs and its steps start playing by themselves. The line being run is highlighted in the editor.',
+  'tour.steps.title': 'Go one step at a time',
+  'tour.steps.body': 'Use Previous and Next to move at your own pace. Auto Play steps through by itself.',
+  'tour.canvas.title': 'Watch the values change',
+  'tour.canvas.body':
+    'Variables and arrays appear here, and whatever just changed is highlighted. The text above explains each step in plain words.',
+  'tour.problems.title': 'Practise with problems',
+  'tour.problems.body': "When you're ready, open Problems: write your own program or find the bug, then press Check.",
+  'tour.stepOf': '{current} / {total}',
+  'tour.skip': 'Skip tour',
+  'tour.back': 'Back',
+  'tour.next': 'Next',
+  'tour.done': 'Got it',
+  'learn.showTour': 'Show the Playground tour',
   'learn.title': 'How LiveCode works',
   // In the two paragraphs below, the words printf, puts, scanf, rand and srand are shown in the code font.
   'learn.p1':
@@ -1101,6 +1120,25 @@ const uz: Record<TranslationKey, string> = {
   'badge.activeDays.title': '7 kunlik faollik',
   'badge.activeDays.description': "7 xil kunda masalani to'g'ri yeching.",
 
+  'tour.editor.title': 'Kodni shu yerga yozing',
+  'tour.editor.body':
+    "LiveCode C dasturingiz qanday ishlashini qatorma-qator ko'rsatadi. Kodni o'zingiz yozing yoki tayyor misoldan boshlang.",
+  'tour.run.title': 'Ishga tushirish tugmasini bosing',
+  'tour.run.body': "Dastur bajariladi va qadamlari o'zi ko'rsatila boshlaydi. Bajarilayotgan qator muharrirda belgilanadi.",
+  'tour.steps.title': 'Qadamma-qadam yuring',
+  'tour.steps.body': "Oldingi va Keyingi tugmalari bilan o'z sur'atingizda yuring. Avto ijro qadamlarni o'zi almashtiradi.",
+  'tour.canvas.title': "O'zgarishlarni kuzating",
+  'tour.canvas.body':
+    "Bu yerda o'zgaruvchilar va massivlar ko'rinadi, hozir o'zgargani belgilanadi. Tepadagi matn har bir qadamni oddiy tilda tushuntiradi.",
+  'tour.problems.title': 'Masalalar bilan mashq qiling',
+  'tour.problems.body':
+    "Tayyor bo'lsangiz, Masalalar bo'limini oching: o'zingiz dastur yozing yoki xatoni toping, so'ng Tekshirish tugmasini bosing.",
+  'tour.stepOf': '{current} / {total}',
+  'tour.skip': "O'tkazib yuborish",
+  'tour.back': 'Orqaga',
+  'tour.next': 'Keyingi',
+  'tour.done': 'Tushunarli',
+  'learn.showTour': "Maydon bo'ylab qisqa tanishuv",
   'learn.title': 'LiveCode qanday ishlaydi',
   'learn.p1':
     "LiveCode qisqa C dasturini qadamma-qadam bajaradi. Misollardan birini tanlang yoki o'z dasturingizni Maydon muharririga yozing yoki joylang va Ishga tushirish tugmasini bosing. Har bir qadam bitta qator: muharrir uni ajratib ko'rsatadi, Bajarilish paneli esa u nima qilganini oddiy tilda tushuntiradi.",
@@ -1653,6 +1691,24 @@ const ru: Record<TranslationKey, string> = {
   'badge.activeDays.title': '7 дней практики',
   'badge.activeDays.description': 'Решите задачу верно в 7 разных дней.',
 
+  'tour.editor.title': 'Пишите код на C здесь',
+  'tour.editor.body':
+    'LiveCode показывает, как выполняется ваша программа на C, строка за строкой. Напишите свой код или начните с готового примера.',
+  'tour.run.title': 'Нажмите «Запустить»',
+  'tour.run.body': 'Программа выполнится, и её шаги начнут показываться сами. Выполняемая строка подсвечивается в редакторе.',
+  'tour.steps.title': 'Идите шаг за шагом',
+  'tour.steps.body': 'Кнопками «Назад» и «Далее» двигайтесь в своём темпе. «Автошаг» переключает шаги сам.',
+  'tour.canvas.title': 'Следите за значениями',
+  'tour.canvas.body':
+    'Здесь видны переменные и массивы, а то, что только что изменилось, подсвечено. Текст выше объясняет каждый шаг простыми словами.',
+  'tour.problems.title': 'Тренируйтесь на задачах',
+  'tour.problems.body': 'Когда будете готовы, откройте «Задачи»: напишите свою программу или найдите ошибку и нажмите «Проверить».',
+  'tour.stepOf': '{current} / {total}',
+  'tour.skip': 'Пропустить',
+  'tour.back': 'Назад',
+  'tour.next': 'Далее',
+  'tour.done': 'Понятно',
+  'learn.showTour': 'Показать тур по песочнице',
   'learn.title': 'Как работает LiveCode',
   'learn.p1':
     'LiveCode выполняет короткую программу на C по одному шагу. Начните с одного из Примеров или напишите либо вставьте свою программу в редактор Песочницы и нажмите «Запустить». Каждый шаг — одна строка: редактор подсвечивает её, а панель «Выполнение» простыми словами объясняет, что она сделала.',

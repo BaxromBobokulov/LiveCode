@@ -120,7 +120,7 @@ function ExecutionPanel({ ref, isMaximized, onToggleMaximize, className = '' }: 
           Its height limit only matters on a short window with a long error, so the part below always gets some room. */}
       <div className="flex shrink-0 flex-col gap-4.5 p-4.5 pb-0 min-[1000px]:max-h-[70dvh] min-[1000px]:overflow-y-auto min-[1000px]:border-b min-[1000px]:border-border min-[1000px]:pb-4.5">
         {/* The speed picker wraps onto its own line when the panel is too narrow for all four */}
-        <div className="flex flex-wrap gap-2">
+        <div data-tour="stepControls" className="flex scroll-mt-4 flex-wrap gap-2">
           <Button variant="secondary" className="flex-auto" onClick={prev} disabled={traceStale || stepIndex === 0}>
             {t('button.previous')}
           </Button>
@@ -197,7 +197,11 @@ function ExecutionPanel({ ref, isMaximized, onToggleMaximize, className = '' }: 
         <div ref={detailsRef} className={traceClass}>
           {/* The canvas: where the program's state is drawn, on a dot grid. Boxes and cells keep their solid
               panel fill, so the dots only show in the gaps between them (and in room left by a box that went away). */}
-          <div ref={canvasRef} className="flex flex-col gap-4.5 rounded-container border border-border bg-panel bg-dot-grid p-3.5">
+          <div
+            ref={canvasRef}
+            data-tour="canvas"
+            className="flex scroll-mt-4 flex-col gap-4.5 rounded-container border border-border bg-panel bg-dot-grid p-3.5"
+          >
             <VariablesPanel variables={step.variables} changed={step.changed} stepKey={stepKey} />
             {hasLoop && (
               <LoopTracker loop={step.loop} header={step.loop ? example.code[step.loop.line - 1].trim() : ''} />

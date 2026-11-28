@@ -1,5 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useRef } from 'react'
 import GameLink from './components/GameLink'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import LogoMark from './components/LogoMark'
@@ -11,6 +11,7 @@ import { playgroundPath, sectionPath, type TabId } from './lib/routes'
 import { useDocumentTitle } from './lib/useDocumentTitle'
 import { useRouteSync } from './lib/useRouteSync'
 import { usePlaygroundStore } from './store/playgroundStore'
+import { useTourStore } from './store/tourStore'
 
 // Each section is its own JS file, downloaded the first time it is shown, so opening one page
 // doesn't download the code of the others. The code editor (CodeMirror) is only in the
@@ -53,10 +54,26 @@ function App() {
   const playgroundTo = usePlaygroundStore(playgroundPath)
   const { t } = useTranslation()
 
-  const tabs: { id: TabId; label: string; to: string }[] = [
+  // The onboarding tour belongs to the Playground screen it points at: leaving it (a tab, Back, Forward) or
+  // opening another item there ends the tour as skipped, so it never comes back half way through. Only a route
+  // change from the Playground counts, so the Learn button's own jump to the Playground doesn't end the tour
+  // it starts. Not done in TourOverlay's unmount, which StrictMode also runs right after the tour opens.
+  const previousRoute = useRef(route)
+  useEffect(() => {
+    const previous = previousRoute.current
+    previousRoute.current = route
+    const tour = useTourStore.getState()
+    if (route.tab !== 'playground') tour.cancelAutoStart()
+    if (previous === route || previous.tab !== 'playground') return
+    const previousItem = previous.kind === null ? null : previous.slug
+    const item = route.kind === null ? null : route.slug
+    if (route.tab !== 'playground' || item !== previousItem) tour.end(false)
+  }, [route])
+
+  const tabs: { id: TabId; label: string; to: string; dataTour?: string }[] = [
     { id: 'playground', label: t('nav.playground'), to: playgroundTo },
     { id: 'examples', label: t('nav.examples'), to: sectionPath('examples') },
-    { id: 'problems', label: t('nav.problems'), to: sectionPath('problems') },
+    { id: 'problems', label: t('nav.problems'), to: sectionPath('problems'), dataTour: 'problemsTab' },
     { id: 'learn', label: t('nav.learn'), to: sectionPath('learn') },
   ]
 

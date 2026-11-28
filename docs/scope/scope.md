@@ -19,7 +19,8 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 6 | Struct boxes | Slice 1 | in-progress |
 | 7 | Pointer and struct examples | Slice 2 | planned |
 | 8 | Pointer and struct problems | Slice 3 | planned |
-| 9 | URL routing | Routing | in-progress |
+| 9 | URL routing | Routing | done |
+| 10 | First visit onboarding tour | Onboarding | done |
 
 ## Existing
 
@@ -75,7 +76,7 @@ The decision: one topic or two (`pointers`, `structs`) in `ProblemTopic`, where 
 
 ## Routing
 
-### 9. URL routing · in-progress
+### 9. URL routing · done
 Every section, problem and example has its own URL (`/problems/discount`, `/examples/bubble-sort`), so Back and Forward work and teachers can share a link to one problem.
 **Done when:** loading `/problems/discount` fresh opens that problem; Back and Forward step through tabs and items; a reload keeps the code; PostHog sends a pageview per route.
 - [x] Design it (spec): `/architect url routing`
@@ -84,9 +85,24 @@ Every section, problem and example has its own URL (`/problems/discount`, `/exam
   - [x] URL to store sync, `/` redirect, `activeTab` removed (AC-2, AC-3, AC-6, AC-7, AC-8, AC-15)
   - [x] Links for tabs, rows and cards; Random and All problems navigate (AC-4, AC-5, AC-12)
   - [x] Pageviews, title, canonical and sitemap (AC-11, AC-13, AC-14)
-- [ ] Verify it: `/check verify url routing`
+- [x] Verify it: `/check verify url routing`
 - [x] Test it: `/test url routing`
 spec [0002](../specs/0002-url-routing-sections-items.md) · code in `src/lib/routes.ts`, `src/lib/useRouteSync.ts`, `src/lib/useDocumentTitle.ts`, `src/App.tsx`
+
+## Onboarding
+
+### 10. First visit onboarding tour · done
+A new student landing on the Playground gets a five step guided tour that lights up the editor, Run, the step buttons, the Variables and array area and the Problems tab, so "what is this, what do I get from it" is answered in the first seconds. Shown once per browser, skippable, and available again from the Learn page.
+**Done when:** a fresh browser on `/` sees the tour; completing or skipping it and reloading shows nothing; clearing localStorage brings it back; deep links and returning students never see it; it works in both themes and on a 390px phone.
+- [x] Design it (spec): `/architect first visit onboarding tour`
+- [x] Build it: `/develop first visit onboarding tour`
+  - [x] Tour store, seen flag, auto start and analytics event (AC-1, AC-3, AC-5, AC-6, AC-7, AC-15)
+  - [x] Five steps, targets, copy in UZ, EN and RU (AC-2, AC-4, AC-13)
+  - [x] Placement, scrolling, phone bottom sheet, missing target fallback (AC-10, AC-11, AC-12)
+  - [x] Dialog, focus and motion rules, ending on leaving, Learn re-trigger button (AC-8, AC-9, AC-14, AC-16)
+- [x] Verify it: `/check verify first visit onboarding tour`
+- [x] Test it: `/test first visit onboarding tour`
+spec [0003](../specs/0003-first-visit-onboarding-tour.md) · code in `src/store/tourStore.ts`, `src/features/playground/TourOverlay.tsx`, `src/features/playground/tourPlacement.ts`
 
 ## Deferred
 Out of scope for this slice, kept so the plan stays honest. Each still raises a clear "not supported yet" error today.

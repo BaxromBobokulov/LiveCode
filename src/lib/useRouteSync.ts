@@ -4,6 +4,15 @@ import { usePlaygroundStore } from '../store/playgroundStore'
 import { findExampleBySlug, findProblemBySlug, parseRoute, playgroundPath, type Route } from './routes'
 
 /**
+ * Whether this location is the bare / the app started on while an earlier visit saved a problem or example:
+ * useRouteSync then replaces it with that item's URL. Coming back to / later (Back) has another key and stays.
+ * The onboarding tour reads this too, so it waits for the redirect instead of starting on the page being left.
+ */
+export function redirectsToSavedItem(location: { pathname: string; key: string }, restoredFromSave: boolean): boolean {
+  return location.pathname === '/' && location.key === 'default' && restoredFromSave
+}
+
+/**
  * Makes the store follow the URL, which decides what is open (see docs/specs/0002-url-routing-sections-items.md):
  * - an untidy or unknown path is replaced with its tidy form or its section's list;
  * - an item URL opens that problem or example, but only when it isn't the one already open, so moving
@@ -40,8 +49,7 @@ export function useRouteSync(): Route {
       return
     }
     const store = usePlaygroundStore.getState()
-    if (location.pathname === '/' && location.key === 'default' && store.restoredFromSave) {
-      // 'default' is the entry the app started on. Coming back to / later with Back is left alone.
+    if (redirectsToSavedItem({ pathname: location.pathname, key: location.key }, store.restoredFromSave)) {
       navigate(playgroundPath(store), { replace: true })
     }
   }, [redirect, location.key, location.pathname, location.search, location.hash, navigate])

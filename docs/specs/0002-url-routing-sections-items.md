@@ -1,7 +1,7 @@
 # 0002. URL routing for sections, problems and examples
 
 **Date**: 2026-11-28
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
