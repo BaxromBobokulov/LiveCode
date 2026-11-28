@@ -3,6 +3,8 @@
 **Date**: 2026-11-28
 **Status**: Accepted
 
+> **Partly superseded by [0002](0002-url-routing-sections-items.md)** (2026-11-28). Two points below no longer describe the app; the rest of this spec stands. (1) The sitemap lists every section, example and problem URL (26 in all), not only the home page (AC-3 and its Decision bullet). (2) The canonical link is still the static `https://livecode.uz/` in `index.html` (AC-4 holds for the built file), but at runtime the app points it at the current route's own URL. The original text is kept as the record of what was decided then.
+
 ## Summary
 
 LiveCode is a single page app, so the HTML a crawler or a link preview bot downloads is almost empty. This spec fixes what those bots read: the real domain (livecode.uz), a branded preview picture for Telegram, a robots.txt and sitemap, a canonical link, an Uzbek page title, and one real main heading. Everything is static files and small edits; no new dependency and no server rendering.
@@ -22,7 +24,7 @@ Forces: the app has no router (the four tabs are Zustand state, `activeTab`), so
 **Acceptance criteria**:
 - **AC-1**: `og:url` in the built `index.html` is `https://livecode.uz/`; no reference to `livecode-chi.vercel.app` remains.
 - **AC-2**: `og:image` points to `https://livecode.uz/og-image.png`, a 1200x630 PNG checked into `public/`, using the mascot, the accent `#2e5bff` and IBM Plex. `og:image:width`, `og:image:height`, `og:image:alt` and `twitter:card=summary_large_image` are set.
-- **AC-3**: `/robots.txt` and `/sitemap.xml` return 200 from the built site. The sitemap lists only `https://livecode.uz/`. robots.txt allows everything and names the sitemap.
+- **AC-3**: `/robots.txt` and `/sitemap.xml` return 200 from the built site. The sitemap lists only `https://livecode.uz/`. robots.txt allows everything and names the sitemap. *(Sitemap part superseded by 0002: it now lists every route.)*
 - **AC-4**: The built head has `<link rel="canonical" href="https://livecode.uz/">`.
 - **AC-5**: The static HTML has `lang="uz"` and an Uzbek `<title>` and `og:title`.
 - **AC-6**: The rendered page has exactly one `<h1>`, and the header looks the same as before.
@@ -43,7 +45,7 @@ Forces: the app has no router (the four tabs are Zustand state, `activeTab`), so
 - `<h1>`: the header wordmark "LiveCode" in `src/App.tsx`, same classes.
 - Title: Uzbek in `index.html` (`LiveCode — Kodni vizual o'rganish platformasi`), plus a new `app.title` key in `translations.ts` that `applyLocale` writes to `document.title`. `og:*` stays static Uzbek.
 - og:image: `scripts/og-image/og-image.html` rendered with headless Chrome to `public/og-image.png` (steps in `scripts/og-image/README.md`).
-- robots.txt and sitemap.xml: static files in `public/`, sitemap lists the home page only.
+- robots.txt and sitemap.xml: static files in `public/`, sitemap lists the home page only. *(Superseded by 0002: the sitemap lists every route.)*
 - Head also gains `og:site_name`, `og:locale` (`uz_UZ`, alternates `ru_RU`, `en_US`) and `twitter:card`.
 
 ## Rationale
@@ -55,7 +57,7 @@ Bots that matter here read only the static HTML, so every fix lives in `index.ht
 **Value sourcing**:
 | Where | Value | Source |
 |---|---|---|
-| `index.html` head | canonical, `og:url`, `og:image` | fixed absolute URLs on `https://livecode.uz` |
+| `index.html` head | canonical, `og:url`, `og:image` | fixed absolute URLs on `https://livecode.uz` (canonical: updated per route at runtime since 0002) |
 | `index.html` head | title, `og:title` | fixed Uzbek string, same as `translations.uz['app.title']` |
 | `document.title` at runtime | localized title | `translations[locale]['app.title']`, set in `applyLocale` |
 | `public/og-image.png` | the picture | rendered from `scripts/og-image/og-image.html` |
@@ -94,7 +96,7 @@ Bots that matter here read only the static HTML, so every fix lives in `index.ht
 
 ## Follow-up
 
-- [ ] When tab or problem deep links exist, add them to the sitemap, and give each its own canonical and title.
+- [x] When tab or problem deep links exist, add them to the sitemap, and give each its own canonical and title. (Done in [0002](0002-url-routing-sections-items.md).)
 - [ ] Decide on prerendering the home page (static HTML with real text) for crawlers that do not run JavaScript.
 - [ ] After deploying, send `https://livecode.uz` to @WebpageBot in Telegram to clear the old cached preview, and submit the sitemap in Google Search Console and Yandex Webmaster.
 - [ ] No scope row covers this work yet. You can enroll it with `/scope` if you want it tracked there.
