@@ -19,6 +19,9 @@ type AnalyticsEvents = {
   theme_changed: { theme: Theme }
   // The navbar's gamepad link to game.livecode.uz was clicked.
   game_link_clicked: Record<string, never>
+  // The Playground tour closed: completed (Got it on the last step) or skipped, the step it ended on (1 to 5),
+  // and whether it started by itself on a first visit or from the Learn screen's button.
+  tour_ended: { completed: boolean; step: number; trigger: 'auto' | 'learn' }
 }
 
 type PostHog = typeof import('posthog-js').default

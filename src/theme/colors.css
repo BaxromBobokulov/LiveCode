@@ -50,6 +50,10 @@
   /* Dots of the grid behind variables and arrays (bg-dot-grid). Decoration, not text: ~1.45:1 on the panel,
      a step past border so 1px dots still show, but far below anything drawn on top. */
   --color-canvasDot: #d0d5dc;
+
+  /* The dimmed page behind the onboarding tour's card (TourOverlay). The lit element's ring is accentText:
+     5.18:1 next to the bright lit area here, 6.19:1 on the dark scrim (accent itself is 1.05:1 on this scrim). */
+  --color-scrim: rgb(15 17 21 / 0.6);
 }
 
 /* Dark theme — set by src/store/settingsStore.ts on <html data-theme="dark">.
@@ -93,4 +97,6 @@
   --color-track: #2a2f37;
 
   --color-canvasDot: #363c46; /* ~1.5:1 on the panel, a step past border like in light mode */
+
+  --color-scrim: rgb(0 0 0 / 0.6);
 }

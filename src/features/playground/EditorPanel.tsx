@@ -91,7 +91,11 @@ function EditorPanel({ onRun, inputRef, editorRef, isMaximized, onToggleMaximize
   )
 
   return (
-    <section className={`flex min-w-0 flex-1 flex-col overflow-hidden rounded-panel border border-border bg-panel ${className}`}>
+    // data-tour: the onboarding tour lights up the editor and the Run button (TourOverlay).
+    <section
+      data-tour="editor"
+      className={`flex min-w-0 flex-1 scroll-mt-4 flex-col overflow-hidden rounded-panel border border-border bg-panel ${className}`}
+    >
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4.5 py-3.5">
         <div className="flex min-w-0 items-center gap-2.5">
           <h2 className="truncate text-body-md font-semibold">{title}</h2>
@@ -102,7 +106,9 @@ function EditorPanel({ onRun, inputRef, editorRef, isMaximized, onToggleMaximize
           <Button variant="secondary" onClick={reset}>
             {t('button.reset')}
           </Button>
-          <Button onClick={onRun}>{t('button.run')}</Button>
+          <Button data-tour="run" className="scroll-mt-4" onClick={onRun}>
+            {t('button.run')}
+          </Button>
           <CopyCodeButton code={code} />
           <ExportImageButton code={code} />
           <MaximizeButton

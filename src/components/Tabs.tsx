@@ -6,6 +6,8 @@ type Tab<T extends string> = {
   label: string
   /** The URL this tab goes to. */
   to: string
+  /** Marks the tab for the onboarding tour (data-tour), e.g. the Problems tab. */
+  dataTour?: string
 }
 
 type TabsProps<T extends string> = {
@@ -43,9 +45,10 @@ function Tabs<T extends string>({ tabs, value, label }: TabsProps<T>) {
             key={tab.id}
             ref={isActive ? activeTab : undefined}
             to={tab.to}
+            data-tour={tab.dataTour}
             aria-current={isActive ? 'page' : undefined}
             onFocus={(event) => revealTab(event.currentTarget)}
-            className={`flex shrink-0 items-center rounded-control px-4 text-body-md font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
+            className={`flex shrink-0 scroll-mt-4 items-center rounded-control px-4 text-body-md font-medium transition-colors focus-visible:outline-2 focus-visible:outline-accent ${
               isActive ? 'bg-panel text-text shadow-xs' : 'text-textMuted hover:text-text'
             }`}
           >
