@@ -44,16 +44,24 @@ type PlaygroundState = {
   /** The open problem came from "Random problem" with nothing left to solve; its panel says so. */
   allProblemsSolved: boolean
   /**
-   * This page load found a saved problem or example that still exists, so a bare / is replaced with its URL
-   * (see useRouteSync). Never changes after startup.
+   * The free form Playground at / is open: its own code (saved apart from any problem's or example's), no
+   * problem panel. `exampleId` is then the first example, whose trace plays while its code is untouched.
    */
-  restoredFromSave: boolean
+  freeForm: boolean
+  /** The problem whose code is saved as the last opened item, offered by the "Continue" card on / (or null). */
+  lastProblemId: string | null
+  /** The problem the student closed the "Continue" card for, so it stays closed for that problem. */
+  resumeDismissedId: string | null
 
   /** Stop auto play, e.g. when leaving the Playground so it doesn't run unseen. */
   pause: () => void
-  /** Load an example at its first step. The URL decides which screen shows. */
+  /** Open the free form Playground with its own saved code (or the first example's code the first time). */
+  openPlayground: () => void
+  /** Close the "Continue" card on / for the last opened problem. */
+  dismissResume: () => void
+  /** Load an example at its first step, with its saved code if it is the last opened item. */
   loadExample: (id: string) => void
-  /** Open a problem: its starter code (or an empty editor), and no trace until a Run. */
+  /** Open a problem: its saved code if it is the last opened item, else its starter code; no trace until a Run. */
   loadProblem: (id: string) => void
   /** Open a random problem the student hasn't passed yet, or any random one if all are passed. */
   loadRandomProblem: () => void
@@ -132,13 +140,17 @@ function playsExampleTrace(code: string, exampleId: string, problemId: string | 
   return problemId === null && code === getExample(exampleId).code.join('\n')
 }
 
-// The editor's code is saved in this browser's localStorage (never sent anywhere), so a reload brings it back
-// instead of the first example. Written CODE_SAVE_DELAY_MS after the last edit, not on every keystroke.
-// The open problem (or the loaded example) is saved with it, so a reload reopens the code where it was written:
-// a problem's code comes back with its statement and Check, not as "My code" beside the first example.
+// The editor's code is saved in this browser's localStorage (never sent anywhere), so a reload brings it back.
+// Written CODE_SAVE_DELAY_MS after the last edit, not on every keystroke. There are two slots:
+// - the free form Playground at / keeps its code under PLAYGROUND_CODE_KEY;
+// - the last opened problem or example keeps its code under CODE_KEY, with its id, so opening it again
+//   (a reload, a link, coming back from /) brings that code back with its statement and Check.
+// Neither slot ever overwrites the other (docs/specs/0002-url-routing-sections-items.md, update 2026-11-29).
 const CODE_KEY = 'livecode.code'
 const PROBLEM_KEY = 'livecode.problemId'
 const EXAMPLE_KEY = 'livecode.exampleId'
+const PLAYGROUND_CODE_KEY = 'livecode.playgroundCode'
+const RESUME_DISMISSED_KEY = 'livecode.resumeDismissed'
 const CODE_SAVE_DELAY_MS = 500
 
 // localStorage can throw (private mode, blocked site data) or be missing (tests run in Node).
@@ -160,42 +172,98 @@ function saveValue(key: string, value: string | null) {
   }
 }
 
+/**
+ * The saved code of the last opened item, if `kind`/`id` is that item. A save still waiting is written
+ * first, so code typed a moment ago is found too.
+ */
+function savedItemCode(kind: 'problem' | 'example', id: string): string | null {
+  flushCodeSave()
+  const savedProblemId = loadSaved(PROBLEM_KEY)
+  const isSaved = kind === 'problem' ? savedProblemId === id : savedProblemId === null && loadSaved(EXAMPLE_KEY) === id
+  return isSaved ? loadSaved(CODE_KEY) : null
+}
+
+/**
+ * Before the free form Playground had its own slot, a student's own program at / was saved as the loaded
+ * example's code. The first load after the change copies it over, so / still shows it.
+ */
+function migrateOwnCode() {
+  if (loadSaved(PLAYGROUND_CODE_KEY) !== null || loadSaved(PROBLEM_KEY) !== null) return
+  const code = loadSaved(CODE_KEY)
+  const example = examples.find((item) => item.id === loadSaved(EXAMPLE_KEY))
+  if (code !== null && example && code !== example.code.join('\n')) saveValue(PLAYGROUND_CODE_KEY, code)
+}
+
+function firstExampleCode(): string {
+  return examples[0].code.join('\n')
+}
+
 export const usePlaygroundStore = create<PlaygroundState>()((set, get) => {
   const lastStepIndex = () => currentProgram(get()).steps.length - 1
 
-  // What the last visit had open. An id that no longer exists (a removed problem or example) is ignored.
-  const savedProblem = getProblem(loadSaved(PROBLEM_KEY) ?? '')
-  const savedExampleId = loadSaved(EXAMPLE_KEY)
-  const hasSavedExample = examples.some((example) => example.id === savedExampleId)
-  const exampleId = hasSavedExample ? savedExampleId! : examples[0].id
-  const startProgram = savedProblem ? problemStartProgram(savedProblem) : getExample(exampleId)
+  // The store starts on the free form Playground; an item URL then opens its item (useRouteSync).
+  migrateOwnCode()
+  // An id that no longer exists (a removed problem) is ignored.
+  const lastProblem = getProblem(loadSaved(PROBLEM_KEY) ?? '')
 
   return {
-    exampleId,
+    exampleId: examples[0].id,
     stepIndex: 0,
     isPlaying: false,
-    code: loadSaved(CODE_KEY) ?? startProgram.code.join('\n'),
-    // A reopened problem shows its own "press Run" step, like after loadProblem.
-    userProgram: savedProblem ? startProgram : null,
+    code: loadSaved(PLAYGROUND_CODE_KEY) ?? firstExampleCode(),
+    userProgram: null,
     runError: null,
     failedCode: null,
     input: '',
     inputMissing: false,
     inputCollapsed: false,
     inputPrompt: null,
-    problemId: savedProblem ? savedProblem.id : null,
+    problemId: null,
     checkResult: null,
     checkedCode: null,
     newBadges: [],
     allProblemsSolved: false,
-    restoredFromSave: savedProblem !== undefined || hasSavedExample,
+    freeForm: true,
+    lastProblemId: lastProblem ? lastProblem.id : null,
+    resumeDismissedId: loadSaved(RESUME_DISMISSED_KEY),
 
     pause: () => set({ isPlaying: false }),
 
+    openPlayground: () => {
+      flushCodeSave()
+      set({
+        freeForm: true,
+        exampleId: examples[0].id,
+        code: loadSaved(PLAYGROUND_CODE_KEY) ?? firstExampleCode(),
+        userProgram: null,
+        runError: null,
+        failedCode: null,
+        input: '',
+        inputMissing: false,
+        inputCollapsed: false,
+        inputPrompt: null,
+        stepIndex: 0,
+        isPlaying: false,
+        problemId: null,
+        checkResult: null,
+        checkedCode: null,
+        newBadges: [],
+        allProblemsSolved: false,
+      })
+    },
+
+    dismissResume: () => {
+      const id = get().lastProblemId
+      saveValue(RESUME_DISMISSED_KEY, id)
+      set({ resumeDismissedId: id })
+    },
+
     loadExample: (id) =>
       set({
+        freeForm: false,
+        lastProblemId: null,
         exampleId: id,
-        code: getExample(id).code.join('\n'),
+        code: savedItemCode('example', id) ?? getExample(id).code.join('\n'),
         userProgram: null,
         runError: null,
         failedCode: null,
@@ -216,8 +284,10 @@ export const usePlaygroundStore = create<PlaygroundState>()((set, get) => {
       if (!problem) return
       const program = problemStartProgram(problem)
       set({
+        freeForm: false,
+        lastProblemId: id,
         problemId: id,
-        code: program.code.join('\n'),
+        code: savedItemCode('problem', id) ?? program.code.join('\n'),
         userProgram: program,
         runError: null,
         failedCode: null,
@@ -363,29 +433,36 @@ export const usePlaygroundStore = create<PlaygroundState>()((set, get) => {
   }
 })
 
-// Save the code a moment after it stops changing. A save still waiting when the page is closed is done right
-// away, so the last few keystrokes aren't lost.
-let pendingCode: string | null = null
+// Save the code a moment after it stops changing, in the slot it belongs to (the free form Playground's or
+// the last opened item's). A save still waiting when the page is closed, or when another item or the free
+// form Playground opens, is done right away, so the last few keystrokes are neither lost nor misplaced.
+let pendingSave: { key: string; code: string } | null = null
 let saveTimer: ReturnType<typeof setTimeout> | undefined
 
 function flushCodeSave() {
   clearTimeout(saveTimer)
-  if (pendingCode !== null) saveValue(CODE_KEY, pendingCode)
-  pendingCode = null
+  if (pendingSave !== null) saveValue(pendingSave.key, pendingSave.code)
+  pendingSave = null
 }
 
 usePlaygroundStore.subscribe((state, previous) => {
-  // Opening a problem or an example is one click, not typing: save it and its code right away, together,
-  // so a reload never pairs one problem with another's code.
-  if (state.problemId !== previous.problemId || state.exampleId !== previous.exampleId) {
-    saveValue(PROBLEM_KEY, state.problemId)
-    saveValue(EXAMPLE_KEY, state.exampleId)
-    pendingCode = state.code
-    flushCodeSave()
+  const opened =
+    state.freeForm !== previous.freeForm ||
+    state.problemId !== previous.problemId ||
+    state.exampleId !== previous.exampleId
+  if (opened) {
+    // The open action already wrote the previous slot's waiting save. Opening a problem or an example is one
+    // click, not typing: save it and its code right away, together, so a reload never pairs one problem with
+    // another's code. The free form Playground's code came from its own slot, so there is nothing to write.
+    if (!state.freeForm) {
+      saveValue(PROBLEM_KEY, state.problemId)
+      saveValue(EXAMPLE_KEY, state.exampleId)
+      saveValue(CODE_KEY, state.code)
+    }
     return
   }
   if (state.code === previous.code) return
-  pendingCode = state.code
+  pendingSave = { key: state.freeForm ? PLAYGROUND_CODE_KEY : CODE_KEY, code: state.code }
   clearTimeout(saveTimer)
   saveTimer = setTimeout(flushCodeSave, CODE_SAVE_DELAY_MS)
 })

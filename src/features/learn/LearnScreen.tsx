@@ -1,8 +1,6 @@
 import { useNavigate } from 'react-router'
 import Button from '../../components/Button'
 import { useTranslation } from '../../i18n/useTranslation'
-import { playgroundPath } from '../../lib/routes'
-import { usePlaygroundStore } from '../../store/playgroundStore'
 import { useTourStore } from '../../store/tourStore'
 
 /** Shows each "printf", "puts", "scanf", "rand" and "srand" in a paragraph in the code font. */
@@ -23,10 +21,10 @@ function LearnScreen() {
   const { t } = useTranslation()
   const navigate = useNavigate()
 
-  // Opens the Playground with whatever is open there, and starts the onboarding tour on it. The overlay reads
+  // Opens the free form Playground at /, and starts the onboarding tour on it. The overlay reads
   // the tour's state when the Playground mounts, so starting it before that screen has loaded is fine.
   function showTour() {
-    navigate(playgroundPath(usePlaygroundStore.getState()))
+    navigate('/')
     useTourStore.getState().start('learn')
   }
 

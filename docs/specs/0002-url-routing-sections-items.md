@@ -7,6 +7,8 @@
 
 Every section, problem and example gets its own address, like `livecode.uz/problems/discount`, so the browser Back button works and teachers can share a link straight to one problem. We add react-router (a standard library that keeps the address bar and the screen in step) and make the URL the one thing that says what is open. The code a student typed is still saved in the browser and comes back on reload, as long as the URL points at the same problem or example.
 
+> **Updated 2026-11-29.** Bare `/` no longer redirects to the last opened item. It is now the free form Playground, with code of its own, and the Playground tab always goes there. See *Update 2026-11-29: the Playground is its own place* below. AC-3, AC-4, AC-6 and AC-7 carry notes saying what changed.
+
 ## Context
 
 LiveCode is a client side single page app (one HTML page; JavaScript draws every screen). Which section is showing (`activeTab`) and which problem or example is open (`problemId`, `exampleId`) live only in the Zustand store (`src/store/playgroundStore.ts`). The address bar always reads `livecode.uz/`. So Back leaves the site instead of going back one screen, a refresh can only guess from localStorage what was open, and a teacher can't send students a link to one problem. A usability audit named this the fix with the biggest growth impact, since Telegram links are how LiveCode spreads.
@@ -27,10 +29,13 @@ Forces: `AGENTS.md` asks for the simplest readable code and approval before any 
 - **AC-1**: The routes are `/` (Playground), `/examples`, `/examples/<slug>`, `/problems`, `/problems/<slug>`, `/learn`. The paths are English and don't change with the UI language. `<slug>` is the item's id in kebab case (`bubbleSort` → `bubble-sort`, `largerOfTwo` → `larger-of-two`, `discount` → `discount`).
 - **AC-2**: Loading `/problems/<slug>` fresh (typed in, pasted, or reloaded) shows the Playground with that problem open (statement, Check, starter code). `/examples/<slug>` shows the Playground with that example loaded at step 1. `/examples`, `/problems` and `/learn` show their screens.
 - **AC-3**: At `/examples/<slug>` and `/problems/<slug>` the Playground tab looks selected, as it does today after opening an item.
-- **AC-4**: Every in app move updates the URL. A tab click goes to that section; the Playground tab goes to the open item's URL (`/problems/<slug>` if a problem is open, else `/examples/<slug>` of the loaded example). Opening a problem or example from its list, "Random problem", and "← All problems" each go to their URL.
+  *Updated 2026-11-29:* at `/problems` and `/problems/<slug>` the Problems tab is selected, at `/examples` and `/examples/<slug>` the Examples tab is. The Playground tab is selected only at `/`. With the old rule, the tab said "Playground" (and `aria-current="page"` pointed at it) while a problem was open, and nothing in the nav led back to free form code.
+- **AC-4**: Every in app move updates the URL. A tab click goes to that section; the Playground tab goes to the open item's URL (`/problems/<slug>` if a problem is open, else `/examples/<slug>` of the loaded example). *Updated 2026-11-29: the Playground tab always goes to `/`.* Opening a problem or example from its list, "Random problem", and "← All problems" each go to their URL.
 - **AC-5**: User moves (AC-4) push a history entry, so Back and Forward step through them one at a time and the screen follows. Fixups (a redirect from `/`, an unknown slug or path) replace the entry, so Back never bounces into a redirect.
 - **AC-6**: On the first load only, loading `/` with a saved problem replaces the URL with `/problems/<slug>` and opens it with its saved code. With a saved example, `/` is replaced with `/examples/<slug>`. With nothing saved, the URL stays `/` and the first example shows.
+  *Updated 2026-11-29, replaced by AC-6b to AC-6d:* `/` is never redirected. It always shows the free form Playground with its own saved code (`livecode.playgroundCode`), or the first example's code when none is saved yet. When the last opened problem isn't solved yet, a small card above the panels offers "Continue" (a link to its URL) and can be closed. Why: in real use, once a student opened any problem, the Playground tab became a permanent alias for that problem, so there was no way back to free form coding.
 - **AC-7**: When the URL's item is the same as the saved item, the saved code comes back (not the starter code). When it's a different item, it opens with its own starter (or example) code, replacing the editor's code, the same as clicking it in the list today.
+  *Updated 2026-11-29 (AC-7b):* still true for item URLs. The saved code of the last opened item now also comes back when the student goes to `/` and then opens that item again (from its list, the Continue card, Back). The free form code is saved separately and never mixed with an item's code.
 - **AC-8**: Moving between URLs that name the item already open (a section tab and back, Back/Forward to the same problem, clicking the open problem's row) never resets the editor's code, the trace, the step, or the Check result.
 - **AC-9**: An unknown slug replaces the URL with its section list (`/problems/xyz` → `/problems`, `/examples/xyz` → `/examples`). Any other unknown path replaces to `/`.
 - **AC-10**: Fresh loads of every route return the app from Vercel (no 404). `/og-image.png`, `/robots.txt`, `/sitemap.xml` and the Yandex verification file are still served as files.
@@ -107,7 +112,7 @@ Push for user moves matches every other website, so Back from a problem returns 
 
 | Path | Tab shown | Item | Notes |
 |---|---|---|---|
-| `/` | playground | from localStorage | replace to item URL if one was saved (AC-6) |
+| `/` | playground | from localStorage | replace to item URL if one was saved (AC-6). *Updated 2026-11-29: free form Playground, never replaced* |
 | `/examples` | examples | none | |
 | `/examples/:slug` | playground | example `fromSlug(slug)` | unknown → replace `/examples` |
 | `/problems` | problems | none | |
@@ -121,13 +126,13 @@ Trailing slashes and capitals are accepted, then normalized with a replace: `/pr
 
 | Trigger | Goes to | History |
 |---|---|---|
-| Tab: Playground | `playgroundPath(store)` | push |
+| Tab: Playground | `playgroundPath(store)` *(updated 2026-11-29: always `/`)* | push |
 | Tab: Examples / Problems / Learn | `/examples` · `/problems` · `/learn` | push |
 | Example card | `/examples/<slug>` | push |
 | Problem row | `/problems/<slug>` | push |
 | Random problem | `/problems/<picked slug>` after `loadRandomProblem()` | push |
 | ← All problems | `/problems` | push |
-| Bare `/` with a saved item | that item's URL | replace |
+| Bare `/` with a saved item | that item's URL *(removed 2026-11-29)* | replace |
 | Unknown slug or path | section list or `/` | replace |
 | Browser Back / Forward | the history entry | (browser) |
 
@@ -148,7 +153,7 @@ Trailing slashes and capitals are accepted, then normalized with a replace: `/pr
 **Resolved details** (from the cross check):
 - **Sync timing.** `useRouteSync` runs in `useLayoutEffect` (before the browser paints), so neither a fresh load nor Back/Forward shows the old item for a frame.
 - **Open item.** The open item is the problem when `problemId` is set, otherwise the example `exampleId`. So `/examples/sum` with a problem open still calls `loadExample('sum')`, even though `exampleId` may already be `sum`.
-- **The `/` redirect.** It fires only when `pathname === '/'`, `location.key === 'default'` (react-router's key for the entry the app started on) and `restoredFromSave` is true. `restoredFromSave` is true when the saved problem id or the saved example id still names an existing item; a removed id counts as nothing saved. The replace is idempotent, so StrictMode's double effect is harmless. Reaching `/` later (only possible by Back when nothing was saved) shows whatever is open.
+- **The `/` redirect.** *Removed 2026-11-29, kept here as the record of what shipped first.* It fires only when `pathname === '/'`, `location.key === 'default'` (react-router's key for the entry the app started on) and `restoredFromSave` is true. `restoredFromSave` is true when the saved problem id or the saved example id still names an existing item; a removed id counts as nothing saved. The replace is idempotent, so StrictMode's double effect is harmless. Reaching `/` later (only possible by Back when nothing was saved) shows whatever is open.
 - **`toSlug`.** `id.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase()`: `bubbleSort` → `bubble-sort`, `largerOfTwo` → `larger-of-two`, `sum2` → `sum2`. Lookup compares `toSlug(id)` with the lowercased slug.
 - **Title.** Joined with a hardcoded ` · `. Item routes name their list section, not the Playground: `/problems/discount` → `Discount · Problems · LiveCode` (uz: `… · Masalalar · LiveCode`). Sections use `t('nav.examples' | 'nav.problems' | 'nav.learn')`. The hook updates the existing `<link rel="canonical">` in `index.html` to the normalized final path. `og:url` stays static (bots don't run JS).
 - **`example_opened`.** Still tracked in the card's `onClick` only, so the metric keeps meaning "picked from the list". It doesn't fire on deep links, reloads or Back/Forward.
@@ -163,7 +168,7 @@ Trailing slashes and capitals are accepted, then normalized with a replace: `/pr
 - The sync effect loads an item only when it differs from the store's open item, so a URL change that names the open item never touches the code (AC-8).
 - The `/` redirect runs once, for the location the app started on. Coming back to `/` later with Back shows the Playground as it is, so Back is never bounced forward.
 - `PlaygroundScreen` renders at one place in the tree for all three Playground routes, so it never remounts on a route change.
-- localStorage keys and their meaning stay unchanged (no migration).
+- localStorage keys and their meaning stay unchanged (no migration). *(Updated 2026-11-29: there is no `/` redirect any more. Two keys are added, `livecode.playgroundCode` and `livecode.resumeDismissed`, plus a one time copy of old "My code"; see the update section.)*
 - Every `toSlug(id)` is unique within its kind.
 
 **Security model**: none new. Everything is public and client side. Slugs are public ids; PostHog gets paths only, never code or input.
@@ -188,6 +193,30 @@ Trailing slashes and capitals are accepted, then normalized with a replace: `/pr
 - Right click a problem row → Copy link gives `https://…/problems/<slug>`; Ctrl+click opens a new tab, verifies **AC-12**
 - Switch language on `/problems/discount`: the title changes language, verifies **AC-13**
 - Auto Play running, click Learn: Auto Play stops; back to Playground, line follow still scrolls, verifies **AC-15**
+
+## Update 2026-11-29: the Playground is its own place
+
+**What was wrong.** AC-6 made bare `/` redirect to the saved item, and AC-4 made the Playground tab go to the open item. Together they turned "Maydon" into an alias for the last problem: once a student opened one, clicking Maydon reopened it, the nav highlighted Maydon while a problem was open, and the only way back to free form code was through an example. The tour's auto start also had to wait for that redirect.
+
+**Corrected behavior** (these replace AC-6 and refine AC-3, AC-4 and AC-7):
+- **AC-6b**: `/` is never redirected. It always shows the free form Playground: no problem panel, its own code. The first time, that code is the first example's, so a new student still has a trace to step through (the tour points at it).
+- **AC-6c**: The free form code is saved under `livecode.playgroundCode`, with the same 500 ms delay and pagehide flush as `livecode.code`. Opening a problem or an example never changes it, and the free form Playground never changes `livecode.code`, `livecode.problemId` or `livecode.exampleId`.
+- **AC-6d**: On `/`, when the last opened item is a problem the student hasn't passed yet, a card above the panels says "You were working on <problem>" with a "Continue" link to its URL and a close button. Closing it saves `livecode.resumeDismissed` = that problem's id, so it stays closed until another problem becomes the last opened one. A solved problem, an example, or nothing saved shows no card.
+- **AC-3b**: The selected tab is Problems on `/problems` and `/problems/<slug>`, Examples on `/examples` and `/examples/<slug>`, Learn on `/learn`, and Playground only on `/`.
+- **AC-4b**: The Playground tab always links to `/`. The Learn page's "Show the tour" button also goes to `/` (spec 0003 AC-8 noted).
+- **AC-7b**: Opening the last opened item again, after visiting `/`, brings back its saved code (not the starter). The trace and Check result start fresh, as after a reload.
+
+**Design calls** (pick · why · runner up):
+- **A `freeForm` flag in the store, plus an `openPlayground()` action.** `useRouteSync` calls it for `/` when the store isn't already free form. In free form, `problemId` is null and `exampleId` is the first example, so untouched starter code still plays its hand made trace. Why: the smallest change to a store that already treats "no problem" as "an example is loaded". Runner up: making `exampleId` nullable, which touches every reader of the current program.
+- **The store starts free form; the route opens the item.** `loadProblem` / `loadExample` first flush any waiting save, then use `livecode.code` when the saved item is the one being opened, else the starter code. Why: one rule covers a reload, a deep link and coming back from `/`. Runner up: keeping each item's code in memory, which a reload wouldn't share.
+- **A waiting save remembers its slot.** A keystroke in a problem followed within 500 ms by a click on Maydon still lands in `livecode.code`, not in the free form code.
+- **One time copy of old "My code".** On a browser with no `livecode.playgroundCode` yet, no saved problem, and saved code that differs from the saved example, that code is copied into `livecode.playgroundCode`. Why: before this change a student's own program was saved as the example's code, and `/` would otherwise hide it.
+- **A card, not a redirect, and only for unsolved problems.** Resuming is a convenience, not the default. A solved problem has nothing left to continue, and an example is something to read, not work in progress. The card reuses existing tokens and the existing `Button` look (`accentTint` background, `rounded-panel`, `border`), so no new visual language is invented.
+- **The tab bar reads `navTab(route)`.** `route.tab` keeps meaning "which screen", so the Playground still renders at one place for all three Playground routes and never remounts.
+
+**Tour (spec 0003).** The auto start no longer waits for a redirect: it starts as soon as the Playground is on screen at `/`, which is now always the free form Playground. `livecode.playgroundCode` joins the keys that mark a browser as not new.
+
+**Tests**: `navTab` per route; store: free form code saved to its own key, problem then `/` then the same problem restores its code, the migration rule; `useRouteSync`: `/` with a saved problem stays `/`; nav: `aria-current` on Problems at `/problems/<slug>`; card: shown for an unsolved saved problem, hidden when solved or closed; tour starts on `/` with a pending tour.
 
 ## Build plan
 
@@ -216,7 +245,7 @@ Tracer Bullet (from the scope header): first one thin route working end to end (
 - Clicking the already open problem or example no longer resets its code to the starter (today it does). Reset stays the way to start over; the starter code of a problem can only be restored by editing it back or opening another problem first.
 - Telegram previews of deep links stay the generic Uzbek card: bots don't run JavaScript. Per item previews need prerendering.
 - The runtime canonical helps Google, which runs JS; Yandex may still see only the static `https://livecode.uz/` canonical in the HTML.
-- Forward to a random problem, or a reload of it, loses the "all problems solved" note (the flag isn't in the URL). Random can also pick the problem that's already open and reset its code, as it does today.
+- Forward to a random problem, or a reload of it, loses the "all problems solved" note (the flag isn't in the URL). Random can also pick the problem that's already open and reset its code, as it does today. *(Updated 2026-11-29: it now keeps that problem's saved code instead.)*
 - PostHog will count more `$pageview`s than before (one per move), so old and new charts aren't comparable across the release date.
 - Page views are missed while PostHog itself is downloading (accepted, not a bug). PostHog loads after the first section is on screen, which took about 2.7 s on Slow 3G in testing (a moment on a normal connection). Its automatic `history_change` capture only starts when it starts, and can't see URL changes made before that. So if a student moves between screens in that window, only the page open when PostHog starts is counted, not the ones they passed through. Custom events (like `theme_changed`) are queued by hand in `analytics.ts`, so they survive the window. We accept this for the load time win: on Slow 3G the editor on `/` now shows at about 9.9 s instead of 12.35 s.
 - Renaming a problem or example id breaks its old links (it already drops saved progress).

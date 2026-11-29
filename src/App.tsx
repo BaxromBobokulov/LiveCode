@@ -1,5 +1,5 @@
 import { MotionConfig } from 'framer-motion'
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import GameLink from './components/GameLink'
 import LanguageSwitcher from './components/LanguageSwitcher'
 import LogoMark from './components/LogoMark'
@@ -7,19 +7,11 @@ import Tabs from './components/Tabs'
 import ThemeToggle from './components/ThemeToggle'
 import { useTranslation } from './i18n/useTranslation'
 import { initAnalytics } from './lib/analytics'
-import { playgroundPath, sectionPath, type TabId } from './lib/routes'
+import { navTab, sectionPath, type TabId } from './lib/routes'
+import { sections } from './lib/sections'
 import { useDocumentTitle } from './lib/useDocumentTitle'
 import { useRouteSync } from './lib/useRouteSync'
-import { usePlaygroundStore } from './store/playgroundStore'
 import { useTourStore } from './store/tourStore'
-
-// Each section is its own JS file, downloaded the first time it is shown, so opening one page
-// doesn't download the code of the others. The code editor (CodeMirror) is only in the
-// Playground's and Examples' files (see vite.config.ts).
-const PlaygroundScreen = lazy(() => import('./features/playground/PlaygroundScreen'))
-const ExamplesScreen = lazy(() => import('./features/examples/ExamplesScreen'))
-const ProblemsScreen = lazy(() => import('./features/problems/ProblemsScreen'))
-const LearnScreen = lazy(() => import('./features/learn/LearnScreen'))
 
 // Shown in place of a section while its file downloads (usually a moment, longer on a slow network).
 function SectionLoading() {
@@ -45,13 +37,17 @@ function StartAnalytics() {
   return null
 }
 
+const PlaygroundScreen = sections.playground.Component
+const ExamplesScreen = sections.examples.Component
+const ProblemsScreen = sections.problems.Component
+const LearnScreen = sections.learn.Component
+
 function App() {
   // The URL decides the section and the open item; the store follows it (see useRouteSync).
   const route = useRouteSync()
   useDocumentTitle(route)
+  // Which screen shows. The tab bar marks the section instead: an open problem is under Problems.
   const activeTab = route.tab
-  // The Playground tab goes back to whatever is open there.
-  const playgroundTo = usePlaygroundStore(playgroundPath)
   const { t } = useTranslation()
 
   // The onboarding tour belongs to the Playground screen it points at: leaving it (a tab, Back, Forward) or
@@ -71,7 +67,8 @@ function App() {
   }, [route])
 
   const tabs: { id: TabId; label: string; to: string; dataTour?: string }[] = [
-    { id: 'playground', label: t('nav.playground'), to: playgroundTo },
+    // Always the free form Playground, never the last opened problem.
+    { id: 'playground', label: t('nav.playground'), to: '/' },
     { id: 'examples', label: t('nav.examples'), to: sectionPath('examples') },
     { id: 'problems', label: t('nav.problems'), to: sectionPath('problems'), dataTour: 'problemsTab' },
     { id: 'learn', label: t('nav.learn'), to: sectionPath('learn') },
@@ -80,7 +77,9 @@ function App() {
   return (
     // reducedMotion="user" skips Framer Motion animations when the OS asks for reduced motion
     <MotionConfig reducedMotion="user">
-      <div className="min-h-screen px-4 sm:px-7">
+      {/* A column the height of the screen at least, with main taking what the header leaves, so the Playground's
+          panels can fill the screen (see PlaygroundScreen) without hardcoding the header's height, which wraps. */}
+      <div className="flex min-h-screen flex-col px-4 sm:px-7">
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-border pt-6 pb-5">
           <div className="flex items-center gap-1.5">
             {/* <div className="flex size-8 items-center justify-center rounded-container bg-accent text-white"> */}
@@ -90,7 +89,7 @@ function App() {
             <h1 className="text-brand text-text">LiveCode</h1>
           </div>
           <div className="flex max-w-full flex-wrap items-center gap-3">
-            <Tabs tabs={tabs} value={activeTab} label={t('nav.sections')} />
+            <Tabs tabs={tabs} value={navTab(route)} label={t('nav.sections')} />
             <div className="flex items-center gap-2">
               <GameLink />
               <LanguageSwitcher />
@@ -101,7 +100,7 @@ function App() {
 
         {/* One screen per section. The Playground stays at this one place for /, /examples/… and /problems/…,
             so moving between those never remounts it (the editor, line follow and panels keep their state). */}
-        <main className="py-6">
+        <main className="flex flex-1 flex-col py-6">
           <Suspense fallback={<SectionLoading />}>
             {activeTab === 'playground' && <PlaygroundScreen />}
             {activeTab === 'examples' && <ExamplesScreen />}

@@ -3,7 +3,7 @@ import { examples } from '../data/examples'
 import { problems } from '../data/problems'
 // The built site serves this file as is (Vite copies public/), so the test reads the same text.
 import sitemap from '../../public/sitemap.xml?raw'
-import { examplePath, parseRoute, playgroundPath, problemPath, toSlug } from './routes'
+import { examplePath, parseRoute, navTab, problemPath, toSlug } from './routes'
 
 describe('toSlug', () => {
   it('turns a camelCase id into kebab case', () => {
@@ -65,10 +65,14 @@ describe('parseRoute', () => {
   })
 })
 
-describe('playgroundPath', () => {
-  it('is the open problem, else the loaded example', () => {
-    expect(playgroundPath({ problemId: 'largerOfTwo', exampleId: 'sum' })).toBe('/problems/larger-of-two')
-    expect(playgroundPath({ problemId: null, exampleId: 'bubbleSort' })).toBe('/examples/bubble-sort')
+describe('navTab (AC-3b)', () => {
+  it('marks Problems for a problem, Examples for an example, and Playground only for /', () => {
+    expect(navTab(parseRoute('/problems/discount').route)).toBe('problems')
+    expect(navTab(parseRoute('/examples/bubble-sort').route)).toBe('examples')
+    expect(navTab(parseRoute('/').route)).toBe('playground')
+    expect(navTab(parseRoute('/problems').route)).toBe('problems')
+    expect(navTab(parseRoute('/examples').route)).toBe('examples')
+    expect(navTab(parseRoute('/learn').route)).toBe('learn')
   })
 })
 

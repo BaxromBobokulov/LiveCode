@@ -7,7 +7,7 @@ export const TOUR_STEP_COUNT = 5
 const SEEN_KEY = 'livecode.tourSeen'
 const PENDING_KEY = 'livecode.tourPending'
 /** Saved by the Playground on a visit that used it: any of these means the browser isn't new to LiveCode. */
-const USED_KEYS = ['livecode.code', 'livecode.problemId', 'livecode.exampleId']
+const USED_KEYS = ['livecode.code', 'livecode.problemId', 'livecode.exampleId', 'livecode.playgroundCode']
 
 export type TourTrigger = 'auto' | 'learn'
 

@@ -7,13 +7,13 @@ import { SPLIT_KEY_STEP, SPLIT_MAX, SPLIT_MIN } from '../../constants/layout'
 import { AUTOPLAY_DELAY_MS, RUN_SCROLL_DELAY_MS, RUN_SCROLL_DURATION_S } from '../../constants/playback'
 import { getProblem } from '../../data/problems'
 import { useTranslation } from '../../i18n/useTranslation'
-import { redirectsToSavedItem } from '../../lib/useRouteSync'
 import { usePlaygroundStore } from '../../store/playgroundStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTourStore } from '../../store/tourStore'
 import ProblemPanel from '../problems/ProblemPanel'
 import EditorPanel from './EditorPanel'
 import ExecutionPanel from './ExecutionPanel'
+import ResumeCard from './ResumeCard'
 import TourOverlay from './TourOverlay'
 import { useFollowCurrentLine } from './useFollowCurrentLine'
 
@@ -102,17 +102,15 @@ function PlaygroundScreen() {
   // Leaving the Playground stops a scroll that hasn't finished.
   useEffect(() => () => cancelScroll.current?.(), [])
 
-  // A first visit to / starts the onboarding tour once the Playground is on screen (see tourStore).
-  // While / is still about to be replaced with a saved item's URL, it waits: that redirect changes the open
-  // item, which ends a tour (App), so the tour starts on the redirected URL instead, whatever loads first.
+  // A first visit to / starts the onboarding tour once the Playground is on screen (see tourStore). / is
+  // always the free form Playground the tour explains; if the student has already moved on to a problem or
+  // an example by the time this screen loads, it doesn't start there.
   // Safe to run twice under StrictMode: start() does nothing while the tour is open.
-  const location = useLocation()
+  const { pathname } = useLocation()
   useEffect(() => {
     const tour = useTourStore.getState()
-    if (!tour.autoStartPending) return
-    if (redirectsToSavedItem(location, usePlaygroundStore.getState().restoredFromSave)) return
-    tour.start('auto')
-  }, [location])
+    if (tour.autoStartPending && pathname === '/') tour.start('auto')
+  }, [pathname])
 
   function handleRun() {
     // Rendered right away, so a collapsed Input field that a failed Run opens up is there to focus below.
@@ -211,11 +209,14 @@ function PlaygroundScreen() {
   const editorSplitClass =
     'min-[1000px]:flex-none min-[1000px]:basis-[calc((100%_-_20px)_*_var(--editor-share))]'
 
+  // flex-1 (side by side): the panels fill the screen below the header (and the problem's box) even when the
+  // code is a line or two, e.g. a short program that stopped with an error. Without it they shrank to their
+  // content, and the page's scrollbar coming and going on the next Run moved the whole page sideways.
   const panels = (
     <div
       ref={layoutRef}
       style={{ '--editor-share': splitRatio } as CSSProperties}
-      className={`flex flex-col gap-5 min-[1000px]:flex-row min-[1000px]:gap-0 ${isDragging ? 'select-none' : ''}`}
+      className={`flex flex-col gap-5 min-[1000px]:flex-1 min-[1000px]:flex-row min-[1000px]:gap-0 ${isDragging ? 'select-none' : ''}`}
     >
       <EditorPanel
         onRun={handleRunButton}
@@ -259,12 +260,15 @@ function PlaygroundScreen() {
   return (
     <>
       {problem ? (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-1 flex-col gap-5">
           <ProblemPanel problem={problem} onRunWithInput={handleRunWithInput} />
           {panels}
         </div>
       ) : (
-        panels
+        <div className="flex flex-1 flex-col gap-5">
+          <ResumeCard />
+          {panels}
+        </div>
       )}
       <TourOverlay />
     </>

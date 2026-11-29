@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { createElement, useEffect } from 'react'
-import { MemoryRouter, useNavigate, type NavigateFunction } from 'react-router'
+import { createElement } from 'react'
+import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translations, type TranslationKey } from '../../i18n/translations'
 import { usePlaygroundStore } from '../../store/playgroundStore'
@@ -35,23 +35,12 @@ vi.mock('@uiw/react-codemirror', async (importOriginal) => ({
 const en = (key: TranslationKey) => translations.en[key]
 const tour = useTourStore
 
-let navigate: NavigateFunction
-
-/** Lets a test move the router, the way useRouteSync's redirect or a link does. */
-function NavigateProbe() {
-  const nav = useNavigate()
-  useEffect(() => {
-    navigate = nav
-  })
-  return null
-}
-
 /** Renders the Playground into a #root element, like index.html, so the tour can make the app inert. */
 function renderPlayground(path = '/') {
   const root = document.createElement('div')
   root.id = 'root'
   document.body.appendChild(root)
-  render(createElement(MemoryRouter, { initialEntries: [path] }, createElement(PlaygroundScreen), createElement(NavigateProbe)), {
+  render(createElement(MemoryRouter, { initialEntries: [path] }, createElement(PlaygroundScreen)), {
     container: root,
   })
   return root
@@ -256,27 +245,22 @@ describe('lighting up the element', () => {
   })
 })
 
-describe('waiting for the saved item redirect (AC-1)', () => {
-  it('does not start on / while the first load is about to be redirected to a saved item', () => {
-    usePlaygroundStore.setState({ restoredFromSave: true })
+describe('auto start on / with a saved problem (AC-1, spec 0002 AC-6b)', () => {
+  it('starts on / even when an earlier visit saved a problem, since / is never redirected', () => {
+    usePlaygroundStore.getState().loadProblem('discount')
     act(() => tour.setState({ step: null, trigger: 'auto', autoStartPending: true }))
 
     renderPlayground('/')
-
-    expect(screen.queryByRole('dialog')).toBeNull()
-    expect(tour.getState().autoStartPending).toBe(true)
-  })
-
-  it('starts on the redirected URL once the redirect has happened', async () => {
-    usePlaygroundStore.setState({ restoredFromSave: true })
-    act(() => tour.setState({ step: null, trigger: 'auto', autoStartPending: true }))
-    renderPlayground('/')
-
-    await act(async () => {
-      await navigate('/examples/sum', { replace: true })
-    })
 
     expect(screen.getByRole('dialog', { name: en('tour.editor.title') })).toBeTruthy()
+  })
+
+  it('does not start when the Playground first shows on a problem URL', () => {
+    act(() => tour.setState({ step: null, trigger: 'auto', autoStartPending: true }))
+
+    renderPlayground('/problems/discount')
+
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 

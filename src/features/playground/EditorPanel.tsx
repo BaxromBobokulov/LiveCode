@@ -8,6 +8,7 @@ import Chip from '../../components/Chip'
 import MaximizeButton from '../../components/MaximizeButton'
 import Select from '../../components/Select'
 import { getProblem } from '../../data/problems'
+import { isPrerender } from '../../lib/isPrerender'
 import { usesScanf } from '../../engine/interpreter'
 import { useTranslation } from '../../i18n/useTranslation'
 import { useCurrentExample, useIsOwnCode, usePlaygroundStore, useStaleness } from '../../store/playgroundStore'
@@ -15,6 +16,7 @@ import { cAutocomplete } from './cCompletions'
 import CopyCodeButton from './CopyCodeButton'
 import ExportImageButton from './ExportImageButton'
 import { cLanguage, codeMirrorTheme, execLineHighlight } from './codeMirrorTheme'
+import StaticCode from './StaticCode'
 
 // Only C is supported in this version; the others are shown as coming later.
 const languages = [
@@ -121,15 +123,19 @@ function EditorPanel({ onRun, inputRef, editorRef, isMaximized, onToggleMaximize
 
       {/* Editable: Run traces whatever is typed here. It fills the panel, so the dark surface
           ends level with the Execution panel even when the program is short. */}
-      <CodeMirror
-        ref={editorRef}
-        className="flex flex-1 flex-col [&_.cm-editor]:flex-1"
-        value={code}
-        onChange={setCode}
-        theme={codeMirrorTheme}
-        basicSetup={false}
-        extensions={extensions}
-      />
+      {isPrerender ? (
+        <StaticCode code={code} className="flex-1 py-3 pl-16" />
+      ) : (
+        <CodeMirror
+          ref={editorRef}
+          className="flex flex-1 flex-col [&_.cm-editor]:flex-1"
+          value={code}
+          onChange={setCode}
+          theme={codeMirrorTheme}
+          basicSetup={false}
+          extensions={extensions}
+        />
+      )}
 
       {/* scanf reads from these values, in order, when Run traces the code. After a Run that used
           them, they fold into a one-line summary; clicking it opens the field again. */}
