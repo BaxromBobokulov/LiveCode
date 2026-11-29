@@ -115,3 +115,39 @@ describe('the Problems tab', () => {
     expect(tab?.textContent).toBe(translations.en['nav.problems'])
   })
 })
+
+// The tab bar marks the section an open item belongs to, and Maydon always goes to the free form Playground
+// (AC-3b, AC-4b, AC-6b in docs/specs/0002-url-routing-sections-items.md, update 2026-11-29).
+describe('the Playground tab is only the free form Playground', () => {
+  const tab = (key: 'nav.playground' | 'nav.examples' | 'nav.problems') =>
+    screen.getByRole('link', { name: translations.en[key] })
+
+  it('marks Problems, not Playground, while a problem is open', () => {
+    renderAt('/problems/discount')
+
+    expect(tab('nav.problems').getAttribute('aria-current')).toBe('page')
+    expect(tab('nav.playground').getAttribute('aria-current')).toBeNull()
+  })
+
+  it('marks Examples while an example is open, and Playground only on /', async () => {
+    renderAt('/examples/sum')
+    expect(tab('nav.examples').getAttribute('aria-current')).toBe('page')
+
+    await go('/')
+    expect(tab('nav.playground').getAttribute('aria-current')).toBe('page')
+    expect(tab('nav.examples').getAttribute('aria-current')).toBeNull()
+  })
+
+  it('links Maydon to /, and clicking it from a problem shows the free form code, not the problem', async () => {
+    renderAt('/problems/discount')
+    act(() => usePlaygroundStore.getState().setCode('// my discount attempt'))
+    expect(tab('nav.playground').getAttribute('href')).toBe('/')
+
+    fireEvent.click(tab('nav.playground'), { button: 0 })
+    await act(async () => {})
+
+    expect(pathname).toBe('/')
+    expect(usePlaygroundStore.getState()).toMatchObject({ freeForm: true, problemId: null })
+    expect(usePlaygroundStore.getState().code).not.toBe('// my discount attempt')
+  })
+})

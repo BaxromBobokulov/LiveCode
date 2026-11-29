@@ -1,23 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { usePlaygroundStore } from '../store/playgroundStore'
-import { findExampleBySlug, findProblemBySlug, parseRoute, playgroundPath, type Route } from './routes'
-
-/**
- * Whether this location is the bare / the app started on while an earlier visit saved a problem or example:
- * useRouteSync then replaces it with that item's URL. Coming back to / later (Back) has another key and stays.
- * The onboarding tour reads this too, so it waits for the redirect instead of starting on the page being left.
- */
-export function redirectsToSavedItem(location: { pathname: string; key: string }, restoredFromSave: boolean): boolean {
-  return location.pathname === '/' && location.key === 'default' && restoredFromSave
-}
+import { findExampleBySlug, findProblemBySlug, parseRoute, type Route } from './routes'
 
 /**
  * Makes the store follow the URL, which decides what is open (see docs/specs/0002-url-routing-sections-items.md):
  * - an untidy or unknown path is replaced with its tidy form or its section's list;
  * - an item URL opens that problem or example, but only when it isn't the one already open, so moving
  *   between URLs that name the open item (a tab and back, Back/Forward) never resets the code;
- * - a bare / on the first load, with a problem or example saved by an earlier visit, is replaced with its URL;
+ * - / opens the free form Playground with its own code. It is never replaced with the last opened item's URL;
  * - leaving the Playground stops auto play.
  * Returns the route the app should show.
  */
@@ -35,24 +26,22 @@ export function useRouteSync(): Route {
       if (store.problemId !== problem.id) store.loadProblem(problem.id)
     } else if (route.kind === 'example') {
       const example = findExampleBySlug(route.slug)!
-      // The example is open only while no problem is; exampleId stays set under an open problem.
-      if (store.problemId !== null || store.exampleId !== example.id) store.loadExample(example.id)
+      // The example is open only while neither a problem nor the free form Playground is; exampleId stays
+      // set under both.
+      if (store.freeForm || store.problemId !== null || store.exampleId !== example.id) store.loadExample(example.id)
+    } else if (route.tab === 'playground' && !store.freeForm) {
+      store.openPlayground()
     }
   }, [route])
 
   // Replacing the URL: a plain effect, because on the first render the router only starts listening for URL
   // changes in its own effect, which runs after this component's layout effects. A replace never changes
-  // which screen shows (the tidy path names the same thing, and / already shows the saved item).
+  // which screen shows: the tidy path names the same thing.
   useEffect(() => {
     if (redirect !== null) {
       navigate({ pathname: redirect, search: location.search, hash: location.hash }, { replace: true })
-      return
     }
-    const store = usePlaygroundStore.getState()
-    if (redirectsToSavedItem({ pathname: location.pathname, key: location.key }, store.restoredFromSave)) {
-      navigate(playgroundPath(store), { replace: true })
-    }
-  }, [redirect, location.key, location.pathname, location.search, location.hash, navigate])
+  }, [redirect, location.key, location.search, location.hash, navigate])
 
   useEffect(() => {
     if (route.tab !== 'playground') usePlaygroundStore.getState().pause()

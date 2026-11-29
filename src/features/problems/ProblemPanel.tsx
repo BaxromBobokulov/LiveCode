@@ -4,14 +4,17 @@ import Button from '../../components/Button'
 import Chip from '../../components/Chip'
 import Tooltip from '../../components/Tooltip'
 import { TELEGRAM_GROUP_URL } from '../../constants/links'
+import { problemTopics, problems } from '../../data/problems'
 import type { Problem } from '../../data/problems/types'
 import { UnsupportedConstructError, missingInputPhrase } from '../../engine/errors'
 import { useTranslation } from '../../i18n/useTranslation'
+import { problemPath } from '../../lib/routes'
 import { usePlaygroundStore } from '../../store/playgroundStore'
 import { BadgeIcon } from './Badges'
 import type { CaseResult, CheckResult } from './checkSolution'
 import DifficultyBadge from './DifficultyBadge'
 import ProblemKindBadge from './ProblemKindBadge'
+import { nextProblem } from './problemList'
 import StatementText from './StatementText'
 
 /** A check mark or a cross, so a result isn't told by color alone. */
@@ -123,6 +126,7 @@ function ProblemPanel({ problem, onRunWithInput }: ProblemPanelProps) {
 
   // Same marking as a stale trace: a dashed outline, the text keeps its colors.
   const isStale = checkResult !== null && code !== checkedCode
+  const next = nextProblem(problems, problemTopics, problem.id)
 
   function headline(result: CheckResult): string {
     const { cases } = result
@@ -293,6 +297,13 @@ function ProblemPanel({ problem, onRunWithInput }: ProblemPanelProps) {
                 </div>
               </div>
             ))}
+
+            {/* Solved (and not edited since): straight on to the next problem in the list's order. Not on the last one. */}
+            {checkResult.passed && !isStale && next && (
+              <Button className="self-start" onClick={() => navigate(problemPath(next.id))}>
+                {t('problem.next')} →
+              </Button>
+            )}
           </div>
         )}
       </div>

@@ -2,7 +2,6 @@ import { useId, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import Button from '../../components/Button'
 import { problemTopics, problems } from '../../data/problems'
-import type { Difficulty } from '../../data/problems/types'
 import { useTranslation } from '../../i18n/useTranslation'
 import { problemPath } from '../../lib/routes'
 import { useBadgesStore } from '../../store/badgesStore'
@@ -11,10 +10,8 @@ import { useSettingsStore } from '../../store/settingsStore'
 import { BadgeShelf } from './Badges'
 import DifficultyBadge from './DifficultyBadge'
 import ProblemKindBadge from './ProblemKindBadge'
-import { normalizeForSearch } from './problemList'
+import { inListOrder, normalizeForSearch } from './problemList'
 import StatementText from './StatementText'
-
-const difficultyOrder: Difficulty[] = ['easy', 'medium', 'hard']
 
 /**
  * The Problems section: every topic that has problems, each with its problems from easiest to hardest.
@@ -39,11 +36,10 @@ function ProblemsScreen() {
 
   const query = normalizeForSearch(search)
   const isSearching = query !== ''
+  const ordered = inListOrder(problems, problemTopics)
   const sections = problemTopics
     .map((topic) => {
-      const topicProblems = problems
-        .filter((problem) => problem.topic === topic)
-        .sort((a, b) => difficultyOrder.indexOf(a.difficulty) - difficultyOrder.indexOf(b.difficulty))
+      const topicProblems = ordered.filter((problem) => problem.topic === topic)
       return {
         topic,
         topicProblems,

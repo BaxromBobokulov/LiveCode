@@ -5,8 +5,12 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   ref?: Ref<HTMLButtonElement>
 }
 
+// A disabled primary button drops its blue and looks like a disabled secondary one (the same muted, outlined
+// look as Previous / Auto Play beside it), so a blue button always means "you can press this". The transparent
+// border keeps both states the same size.
 const variantClasses = {
-  primary: 'bg-accent text-white enabled:hover:bg-accentHover',
+  primary:
+    'border border-transparent bg-accent text-white enabled:hover:bg-accentHover disabled:border-borderStrong disabled:bg-panel disabled:text-text',
   secondary: 'border border-borderStrong bg-panel text-text enabled:hover:bg-surface',
 }
 

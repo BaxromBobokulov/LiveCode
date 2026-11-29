@@ -294,10 +294,44 @@ describe('playgroundStore code persistence', () => {
     expect(fresh.getState().code).toBe(examples[0].code.join('\n'))
   })
 
-  it('brings back the code saved on an earlier visit', async () => {
-    saved.set('livecode.code', 'int main() { return 1; }')
+  it('brings back the free form code saved on an earlier visit', async () => {
+    saved.set('livecode.playgroundCode', 'int main() { return 1; }')
     const fresh = await freshStore()
+    expect(fresh.getState().freeForm).toBe(true)
     expect(fresh.getState().code).toBe('int main() { return 1; }')
+  })
+
+  it('starts free form even when a problem was saved, and remembers that problem for the Continue card', async () => {
+    saved.set('livecode.problemId', 'discount')
+    saved.set('livecode.code', '// my discount attempt')
+    const fresh = await freshStore()
+    expect(fresh.getState()).toMatchObject({ freeForm: true, problemId: null, lastProblemId: 'discount' })
+    expect(fresh.getState().code).toBe(examples[0].code.join('\n'))
+  })
+
+  it('copies old "My code", saved as an example\'s code before the free form slot existed, into that slot', async () => {
+    saved.set('livecode.exampleId', examples[0].id)
+    saved.set('livecode.code', '// my own program')
+    const fresh = await freshStore()
+    expect(saved.get('livecode.playgroundCode')).toBe('// my own program')
+    expect(fresh.getState().code).toBe('// my own program')
+  })
+
+  it('does not copy an unedited example, a problem\'s code, or over an existing free form save', async () => {
+    saved.set('livecode.exampleId', examples[0].id)
+    saved.set('livecode.code', examples[0].code.join('\n'))
+    await freshStore()
+    expect(saved.has('livecode.playgroundCode')).toBe(false)
+
+    saved.set('livecode.problemId', 'discount')
+    saved.set('livecode.code', '// my discount attempt')
+    await freshStore()
+    expect(saved.has('livecode.playgroundCode')).toBe(false)
+
+    saved.delete('livecode.problemId')
+    saved.set('livecode.playgroundCode', '// newer free form code')
+    await freshStore()
+    expect(saved.get('livecode.playgroundCode')).toBe('// newer free form code')
   })
 
   it('waits until typing stops before saving, then saves only the last code', async () => {
@@ -306,10 +340,11 @@ describe('playgroundStore code persistence', () => {
     vi.advanceTimersByTime(300)
     fresh.getState().setCode('ab')
     vi.advanceTimersByTime(300)
-    expect(saved.has('livecode.code')).toBe(false)
+    expect(saved.has('livecode.playgroundCode')).toBe(false)
 
     vi.advanceTimersByTime(200)
-    expect(saved.get('livecode.code')).toBe('ab')
+    expect(saved.get('livecode.playgroundCode')).toBe('ab')
+    expect(saved.has('livecode.code')).toBe(false)
   })
 
   it('saves a pending edit right away when the page is closed', async () => {
@@ -317,7 +352,49 @@ describe('playgroundStore code persistence', () => {
     fresh.getState().setCode('unsaved yet')
     expect(pageHide).toBeTypeOf('function')
     pageHide!()
-    expect(saved.get('livecode.code')).toBe('unsaved yet')
+    expect(saved.get('livecode.playgroundCode')).toBe('unsaved yet')
+  })
+
+  it('keeps free form code and a problem\'s code in their own slots, also for an edit still waiting to save', async () => {
+    const fresh = await freshStore()
+    fresh.getState().setCode('// free form')
+    fresh.getState().loadProblem('discount')
+    fresh.getState().setCode('// my discount attempt')
+    // Maydon clicked before the 500 ms save: the problem's edit still goes to the problem's slot.
+    fresh.getState().openPlayground()
+
+    expect(saved.get('livecode.playgroundCode')).toBe('// free form')
+    expect(saved.get('livecode.code')).toBe('// my discount attempt')
+    expect(saved.get('livecode.problemId')).toBe('discount')
+    expect(fresh.getState().code).toBe('// free form')
+
+    fresh.getState().setCode('// free form, more')
+    vi.advanceTimersByTime(500)
+    expect(saved.get('livecode.code')).toBe('// my discount attempt')
+
+    fresh.getState().loadProblem('discount')
+    expect(fresh.getState().code).toBe('// my discount attempt')
+    expect(saved.get('livecode.playgroundCode')).toBe('// free form, more')
+  })
+
+  it('opens another problem with its starter code, and forgets the first one\'s code (one item slot)', async () => {
+    const fresh = await freshStore()
+    fresh.getState().loadProblem('discount')
+    fresh.getState().setCode('// my discount attempt')
+    fresh.getState().loadProblem('absoluteValue')
+    expect(fresh.getState().lastProblemId).toBe('absoluteValue')
+    fresh.getState().loadProblem('discount')
+    expect(fresh.getState().code).not.toBe('// my discount attempt')
+  })
+
+  it('remembers closing the Continue card for that problem', async () => {
+    saved.set('livecode.problemId', 'discount')
+    const before = await freshStore()
+    before.getState().dismissResume()
+    expect(saved.get('livecode.resumeDismissed')).toBe('discount')
+
+    const after = await freshStore()
+    expect(after.getState().resumeDismissedId).toBe('discount')
   })
 
   it('saves the code of a newly loaded example too, so a reload keeps it', async () => {
@@ -342,49 +419,48 @@ describe('playgroundStore code persistence', () => {
 
     fresh.getState().setCode('typed on a phone')
     visibilityChange!() // still visible: the usual wait applies
-    expect(saved.has('livecode.code')).toBe(false)
+    expect(saved.has('livecode.playgroundCode')).toBe(false)
 
     fakeDocument.visibilityState = 'hidden'
     visibilityChange!()
-    expect(saved.get('livecode.code')).toBe('typed on a phone')
+    expect(saved.get('livecode.playgroundCode')).toBe('typed on a phone')
   })
 
-  it('reopens the same problem after a reload, with the edited code and no "My code" title', async () => {
+  it('brings back a problem\'s edited code when it is opened again after a reload (its URL)', async () => {
     const before = await freshStore()
     before.getState().loadProblem('absoluteValue')
     before.getState().setCode('int main() { return 0; }')
     vi.advanceTimersByTime(500)
 
     const after = await freshStore()
+    after.getState().loadProblem('absoluteValue')
     const { problemId, code, userProgram } = after.getState()
     expect(problemId).toBe('absoluteValue')
     expect(code).toBe('int main() { return 0; }')
     // The problem's own opening trace, not the first example's.
     expect(userProgram?.id).toBe('problem-absoluteValue')
-    expect(after.getState().restoredFromSave).toBe(true)
   })
 
-  it('reopens the same example after a reload', async () => {
+  it('brings back an example\'s edited code when it is opened again after a reload', async () => {
     const before = await freshStore()
     before.getState().loadExample(examples[2].id)
     before.getState().setCode('edited')
     vi.advanceTimersByTime(500)
 
     const after = await freshStore()
-    expect(after.getState().exampleId).toBe(examples[2].id)
+    after.getState().loadExample(examples[2].id)
     expect(after.getState().problemId).toBeNull()
     expect(after.getState().code).toBe('edited')
   })
 
-  it('goes back to an example after a reload once the student left the problem for one', async () => {
+  it('has no last problem after a reload once the student left the problem for an example', async () => {
     const before = await freshStore()
     before.getState().loadProblem('absoluteValue')
     before.getState().loadExample(examples[1].id)
     vi.advanceTimersByTime(500)
 
     const after = await freshStore()
-    expect(after.getState().problemId).toBeNull()
-    expect(after.getState().exampleId).toBe(examples[1].id)
+    expect(after.getState().lastProblemId).toBeNull()
   })
 
   it('ignores a saved problem or example id that no longer exists', async () => {
@@ -393,17 +469,16 @@ describe('playgroundStore code persistence', () => {
     saved.set('livecode.code', 'kept')
     const after = await freshStore()
     expect(after.getState().problemId).toBeNull()
+    expect(after.getState().lastProblemId).toBeNull()
     expect(after.getState().exampleId).toBe(examples[0].id)
-    expect(after.getState().code).toBe('kept')
-    // Nothing usable was saved, so a bare / stays on /.
-    expect(after.getState().restoredFromSave).toBe(false)
+    expect(after.getState().code).toBe(examples[0].code.join('\n'))
   })
 
   it('never uses the old "codevision." key, only "livecode."', async () => {
     const fresh = await freshStore()
     fresh.getState().setCode('x')
     vi.advanceTimersByTime(500)
-    expect([...saved.keys()]).toEqual(['livecode.code'])
+    expect([...saved.keys()]).toEqual(['livecode.playgroundCode'])
   })
 
   it('still works when localStorage throws (private mode, blocked site data)', async () => {

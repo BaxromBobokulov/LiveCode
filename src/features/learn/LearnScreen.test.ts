@@ -4,7 +4,6 @@ import { createElement, useEffect } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translations } from '../../i18n/translations'
-import { problemPath, examplePath } from '../../lib/routes'
 import { usePlaygroundStore } from '../../store/playgroundStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTourStore } from '../../store/tourStore'
@@ -43,22 +42,22 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('LearnScreen tour button (AC-8)', () => {
-  it('opens the Playground on the loaded example and starts the tour from step 1', () => {
+  it('opens the free form Playground at / and starts the tour from step 1', () => {
     renderLearn()
 
     fireEvent.click(showTour())
 
-    expect(pathname).toBe(examplePath(usePlaygroundStore.getState().exampleId))
+    expect(pathname).toBe('/')
     expect(useTourStore.getState()).toMatchObject({ step: 0, trigger: 'learn' })
   })
 
-  it('opens the Playground on the open problem when there is one', () => {
+  it('opens / even when a problem was open (spec 0002 AC-4b)', () => {
     usePlaygroundStore.getState().loadProblem('discount')
     renderLearn()
 
     fireEvent.click(showTour())
 
-    expect(pathname).toBe(problemPath('discount'))
+    expect(pathname).toBe('/')
   })
 
   it('starts the tour even after it was seen', () => {

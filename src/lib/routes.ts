@@ -43,9 +43,14 @@ const sectionPaths: Record<Exclude<TabId, 'playground'>, string> = {
   learn: '/learn',
 }
 
-/** The Playground tab's URL: the open problem, else the loaded example. */
-export function playgroundPath(state: { problemId: string | null; exampleId: string }): string {
-  return state.problemId !== null ? problemPath(state.problemId) : examplePath(state.exampleId)
+/**
+ * The section tab to mark as current: an open problem belongs to Problems and an open example to Examples,
+ * so the Playground tab is current only on the free form Playground at /.
+ */
+export function navTab(route: Route): TabId {
+  if (route.kind === 'problem') return 'problems'
+  if (route.kind === 'example') return 'examples'
+  return route.tab
 }
 
 export function sectionPath(tab: Exclude<TabId, 'playground'>): string {

@@ -178,23 +178,41 @@ describe('useRouteSync: fixups replace the URL (AC-5, AC-9)', () => {
   })
 })
 
-describe('useRouteSync: bare / on the first load (AC-6)', () => {
-  it('replaces / with the saved problem\'s URL', () => {
-    store.setState({ restoredFromSave: true })
+describe('useRouteSync: / is the free form Playground (AC-6b, AC-7b)', () => {
+  it('stays on / with a saved problem, and shows the free form code, not the problem', () => {
     store.getState().loadProblem('discount')
+    store.getState().setCode('// my discount attempt')
     renderAt('/')
 
-    expect(seen.location.pathname).toBe('/problems/discount')
-    expect(seen.navigationType).toBe('REPLACE')
+    expect(seen.location.pathname).toBe('/')
+    expect(seen.navigationType).toBe('POP')
+    expect(store.getState().freeForm).toBe(true)
+    expect(store.getState().problemId).toBeNull()
+    expect(store.getState().code).not.toBe('// my discount attempt')
   })
 
-  it('replaces / with the saved example\'s URL when no problem was saved', () => {
-    store.setState({ restoredFromSave: true })
-    store.getState().loadExample('matrix')
-    renderAt('/')
+  it('opens the free form Playground when / is reached from an open problem', async () => {
+    renderAt('/problems/discount')
+    store.getState().setCode('// my discount attempt')
 
-    expect(seen.location.pathname).toBe('/examples/matrix')
-    expect(seen.navigationType).toBe('REPLACE')
+    await go('/')
+
+    expect(store.getState().freeForm).toBe(true)
+    expect(store.getState().problemId).toBeNull()
+    expect(store.getState().code).not.toBe('// my discount attempt')
+  })
+
+  it('keeps the free form code and the problem code apart', async () => {
+    renderAt('/')
+    store.getState().setCode('// free form')
+    await go('/problems/discount')
+    store.getState().setCode('// my discount attempt')
+
+    await go('/')
+    expect(store.getState().code).toBe('// free form')
+
+    await go('/problems/discount')
+    expect(store.getState().code).toBe('// my discount attempt')
   })
 
   it('stays on / when nothing was saved', () => {
@@ -204,23 +222,21 @@ describe('useRouteSync: bare / on the first load (AC-6)', () => {
     expect(seen.route).toEqual({ tab: 'playground', kind: null })
   })
 
-  it('redirects only on the first load, not when / is reached later in the visit', async () => {
-    store.setState({ restoredFromSave: true })
-    store.getState().loadProblem('discount')
-    renderAt('/learn')
-
-    await go('/')
-
-    expect(seen.location.pathname).toBe('/')
-    expect(seen.navigationType).toBe('PUSH')
-  })
-
   it('stays on / when coming back to it later with Back', async () => {
     renderAt('/')
     await go('/examples/sum')
     await go(-1)
 
     expect(seen.location.pathname).toBe('/')
+    expect(store.getState().freeForm).toBe(true)
+  })
+
+  it('loads the first example from its URL even though free form shows the same code', async () => {
+    renderAt('/')
+    await go('/examples/sum')
+
+    expect(store.getState().freeForm).toBe(false)
+    expect(store.getState().exampleId).toBe('sum')
   })
 })
 

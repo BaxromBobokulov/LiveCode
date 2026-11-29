@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { problems } from '../../data/problems'
-import { normalizeForSearch, pickRandomProblem } from './problemList'
+import { problemTopics, problems } from '../../data/problems'
+import { inListOrder, nextProblem, normalizeForSearch, pickRandomProblem } from './problemList'
 
 describe('normalizeForSearch', () => {
   it('ignores case in every UI language, and the spaces around a search', () => {
@@ -40,5 +40,31 @@ describe('pickRandomProblem', () => {
     expect(first.allSolved).toBe(true)
     expect(first.problem.id).toBe(ids[0])
     expect(final.problem.id).toBe(ids[ids.length - 1])
+  })
+})
+
+describe('inListOrder and nextProblem', () => {
+  const difficulties = ['easy', 'medium', 'hard']
+  const ordered = inListOrder(problems, problemTopics)
+
+  it('lists every problem once, by topic, easiest first within a topic', () => {
+    expect(ordered).toHaveLength(problems.length)
+    for (let i = 1; i < ordered.length; i++) {
+      const [a, b] = [ordered[i - 1], ordered[i]]
+      const topicStep = problemTopics.indexOf(b.topic) - problemTopics.indexOf(a.topic)
+      expect(topicStep).toBeGreaterThanOrEqual(0)
+      if (topicStep === 0) expect(difficulties.indexOf(b.difficulty)).toBeGreaterThanOrEqual(difficulties.indexOf(a.difficulty))
+    }
+  })
+
+  it('gives the problem after this one in that order, across topics too', () => {
+    for (let i = 0; i < ordered.length - 1; i++) {
+      expect(nextProblem(problems, problemTopics, ordered[i].id)).toBe(ordered[i + 1])
+    }
+  })
+
+  it('gives nothing after the last problem or for an unknown id', () => {
+    expect(nextProblem(problems, problemTopics, ordered[ordered.length - 1].id)).toBeUndefined()
+    expect(nextProblem(problems, problemTopics, 'noSuchProblem')).toBeUndefined()
   })
 })

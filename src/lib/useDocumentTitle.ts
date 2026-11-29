@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router'
 import { useTranslation } from '../i18n/useTranslation'
-import { findExampleBySlug, findProblemBySlug, type Route } from './routes'
-
-const SITE_URL = 'https://livecode.uz'
+import { useIsOwnCode } from '../store/playgroundStore'
+import { pageTitle, SITE_URL } from './pageMeta'
+import type { Route } from './routes'
 
 /**
  * The browser tab's title, in the current language: "Discount · Problems · LiveCode" for an item,
@@ -11,21 +11,11 @@ const SITE_URL = 'https://livecode.uz'
  * this page's URL, so search engines index each page as itself and not as a copy of the home page.
  */
 export function useDocumentTitle(route: Route) {
-  const { t, locale, exampleText } = useTranslation()
+  const { locale } = useTranslation()
   const { pathname } = useLocation()
+  const isOwnCode = useIsOwnCode()
 
-  let title: string
-  if (route.kind === 'problem') {
-    const problem = findProblemBySlug(route.slug)
-    title = [problem?.title[locale], t('nav.problems'), 'LiveCode'].filter(Boolean).join(' · ')
-  } else if (route.kind === 'example') {
-    const example = findExampleBySlug(route.slug)
-    title = [example && exampleText(example, 'title'), t('nav.examples'), 'LiveCode'].filter(Boolean).join(' · ')
-  } else if (route.tab === 'playground') {
-    title = t('app.title')
-  } else {
-    title = `${t(`nav.${route.tab}`)} · LiveCode`
-  }
+  const title = pageTitle(route, locale, isOwnCode)
 
   useEffect(() => {
     document.title = title

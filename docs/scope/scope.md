@@ -21,6 +21,7 @@ _These are recommendations to keep your build orderly, not requirements. Skip an
 | 8 | Pointer and struct problems | Slice 3 | planned |
 | 9 | URL routing | Routing | done |
 | 10 | First visit onboarding tour | Onboarding | done |
+| 11 | Prerendering per route | SEO | in-progress |
 
 ## Existing
 
@@ -79,12 +80,14 @@ The decision: one topic or two (`pointers`, `structs`) in `ProblemTopic`, where 
 ### 9. URL routing · done
 Every section, problem and example has its own URL (`/problems/discount`, `/examples/bubble-sort`), so Back and Forward work and teachers can share a link to one problem.
 **Done when:** loading `/problems/discount` fresh opens that problem; Back and Forward step through tabs and items; a reload keeps the code; PostHog sends a pageview per route.
+*Updated 2026-11-29:* also, `/` is always the free form Playground with its own saved code (never redirected to the last problem), the Problems or Examples tab is selected while an item is open, and an unsolved last problem is offered by a closable "Continue" card on `/` (spec 0002, AC-3b, AC-4b, AC-6b to AC-6d, AC-7b).
 - [x] Design it (spec): `/architect url routing`
 - [x] Build it: `/develop url routing`
   - [x] Router, Vercel rewrite and route parser (AC-1, AC-9, AC-10)
   - [x] URL to store sync, `/` redirect, `activeTab` removed (AC-2, AC-3, AC-6, AC-7, AC-8, AC-15)
   - [x] Links for tabs, rows and cards; Random and All problems navigate (AC-4, AC-5, AC-12)
   - [x] Pageviews, title, canonical and sitemap (AC-11, AC-13, AC-14)
+  - [x] Playground decoupled from the last opened item (AC-3b, AC-4b, AC-6b to AC-6d, AC-7b)
 - [x] Verify it: `/check verify url routing`
 - [x] Test it: `/test url routing`
 spec [0002](../specs/0002-url-routing-sections-items.md) · code in `src/lib/routes.ts`, `src/lib/useRouteSync.ts`, `src/lib/useDocumentTitle.ts`, `src/App.tsx`
@@ -104,6 +107,19 @@ A new student landing on the Playground gets a five step guided tour that lights
 - [x] Test it: `/test first visit onboarding tour`
 spec [0003](../specs/0003-first-visit-onboarding-tour.md) · code in `src/store/tourStore.ts`, `src/features/playground/TourOverlay.tsx`, `src/features/playground/tourPlacement.ts`
 
+### 11. Prerendering per route · in-progress
+Every sitemap URL gets its own HTML file at build time, with its own title, description, canonical link and real text, so Telegram previews, Yandex and Google's first pass see each page as itself. In the browser, the app renders fresh over it with no loading flash. From spec 0002.
+**Done when:** a crawler fetching `/problems/discount` without JS gets that problem's title, description, canonical, statement and code; the app takes over with no console errors on every route type; deep links behave as before on Vercel.
+- [x] Design it (spec): `/architect prerender each route`
+- [x] Build it: `/develop prerender each route`
+  - [x] Node safe startup, page title and description functions (AC-1, AC-2)
+  - [x] Build entry, sitemap driven prerender script, build script (AC-1, AC-3, AC-5, AC-6)
+  - [x] Preloaded sections and fresh render in the browser, code as text in the prepared HTML (AC-3, AC-4)
+  - [x] Preview serves route files like Vercel (AC-7)
+- [x] Verify it: `/check verify prerender each route`
+- [ ] Test it: `/test prerender each route`
+spec [0004](../specs/0004-prerender-routes-for-crawlers.md) · code in `src/prerender.tsx`, `scripts/prerender/`, `src/lib/pageMeta.ts`, `src/lib/sections.ts`
+
 ## Deferred
 Out of scope for this slice, kept so the plan stays honest. Each still raises a clear "not supported yet" error today.
 - **Learn page section on pointers and structs**: what an arrow and an address mean · needs a decision
@@ -115,7 +131,6 @@ Out of scope for this slice, kept so the plan stays honest. Each still raises a 
 - **More struct syntax**: `typedef struct`, `sizeof` on structs and pointers, designated initializers, `union`, `enum` · needs a decision
 - **Function pointers** · needs a decision
 - **Code saved per problem**: following a link never loses another problem's edits · from spec 0002 · needs a decision
-- **Prerendering per route**: per item Telegram previews and Yandex indexing · from spec 0002 · needs a decision
 
 ## Legend
 

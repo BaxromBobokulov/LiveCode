@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { translations } from '../i18n/translations'
+import { usePlaygroundStore } from '../store/playgroundStore'
 import { useSettingsStore } from '../store/settingsStore'
 import { parseRoute } from './routes'
 import { useDocumentTitle } from './useDocumentTitle'
@@ -58,6 +59,22 @@ describe('useDocumentTitle', () => {
   it('names the example and its list section on an example URL (AC-13)', () => {
     renderAt('/examples/bubble-sort')
     expect(document.title).toBe('Bubble Sort · Examples · LiveCode')
+  })
+
+  it('says "My code" once the loaded example is edited, and its name again when the edit is undone', () => {
+    act(() => usePlaygroundStore.getState().loadExample('bubbleSort'))
+    const exampleCode = usePlaygroundStore.getState().code
+    renderAt('/examples/bubble-sort')
+    expect(document.title).toBe('Bubble Sort · Examples · LiveCode')
+
+    act(() => usePlaygroundStore.getState().setCode(exampleCode + ' // mine'))
+    expect(document.title).toBe('My code · Examples · LiveCode')
+
+    act(() => useSettingsStore.setState({ locale: 'uz' }))
+    expect(document.title).toBe('Mening kodim · Misollar · LiveCode')
+
+    act(() => usePlaygroundStore.getState().setCode(exampleCode))
+    expect(document.title).not.toContain('Mening kodim')
   })
 
   it('follows the UI language (AC-13)', () => {

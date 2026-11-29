@@ -44,8 +44,13 @@ function save(key: string, value: string) {
   }
 }
 
+// The build renders every page once in Node (scripts/prerender), where there is no window, saved value or
+// browser language. Those pages show the defaults: light theme, Uzbek, like the static head in index.html.
+const isBrowser = typeof window !== 'undefined'
+
 /** The saved theme, or the system's preference on a first visit. */
 function initialTheme(): Theme {
+  if (!isBrowser) return 'light'
   const saved = load(THEME_KEY)
   if (saved === 'light' || saved === 'dark') return saved
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
@@ -53,6 +58,7 @@ function initialTheme(): Theme {
 
 /** The saved language, or the browser's language if it is one we support, otherwise English. */
 function initialLocale(): Locale {
+  if (!isBrowser) return 'uz'
   const saved = load(LOCALE_KEY)
   if (locales.includes(saved as Locale)) return saved as Locale
   const browserLanguage = navigator.language.slice(0, 2).toLowerCase() // "ru-RU" -> "ru"
@@ -131,9 +137,11 @@ export const useSettingsStore = create<SettingsState>()((set, get) => {
   const theme = initialTheme()
   const locale = initialLocale()
   const explanationSize = initialExplanationSize()
-  applyTheme(theme)
-  applyLocale(locale)
-  applyExplanationSize(explanationSize)
+  if (isBrowser) {
+    applyTheme(theme)
+    applyLocale(locale)
+    applyExplanationSize(explanationSize)
+  }
 
   return {
     theme,
